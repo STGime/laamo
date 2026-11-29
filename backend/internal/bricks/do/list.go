@@ -25,7 +25,8 @@ const maxListValue = 1000
 // distances from a search.
 var skipFields = map[string]bool{"page_text": true, "sources": true, "list_row_id": true,
 	"distance_km": true, "distance_from": true, // how far from where a search started: means nothing later
-	"photo_text": true} // everything printed on a photo: the row keeps the picture and the details pulled out
+	"photo_text": true, // everything printed on a photo: the row keeps the picture and the details pulled out
+	"mail":       true} // where an email's file is kept: of no use to a person
 
 // columnOrder: the usual columns come first, in this order.
 var columnOrder = []string{"result", "name", "title", "email", "phone", "website", "address", "url", "date", "time", "place", "price",

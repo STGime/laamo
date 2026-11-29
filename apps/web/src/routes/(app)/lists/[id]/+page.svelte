@@ -378,6 +378,14 @@
 		flex: 1;
 		min-width: 0;
 	}
+	/* A select is as wide as its longest choice ("By failed sources"): on a
+	   phone that pushed the page wider than the screen. */
+	.tools select {
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 50%;
+		text-overflow: ellipsis;
+	}
 	.tools select {
 		max-width: 45%;
 	}
@@ -397,10 +405,16 @@
 	.cells {
 		flex: 1;
 		min-width: 0;
+		/* Long words (an id in a subject, a file path) break instead of
+		   pushing the page wider than the screen. */
+		overflow-wrap: anywhere;
+	}
+	.cells strong {
+		display: block;
 	}
 	dl {
 		display: grid;
-		grid-template-columns: auto 1fr;
+		grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
 		gap: 2px var(--space-3);
 		margin: var(--space-1) 0 0;
 		font-size: var(--text-sm);
@@ -418,6 +432,10 @@
 		gap: var(--space-2);
 		margin: 0 0 var(--space-1);
 		font-weight: 700;
+	}
+	.result > :last-child,
+	.result {
+		min-width: 0;
 	}
 	.result .dot {
 		flex: none;

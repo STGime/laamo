@@ -4,7 +4,8 @@ import { readableDate } from './time.ts';
 
 /** A column's name: the catalog's label, or the key in words ("opening_days" → "opening days"). */
 export function columnLabel(key: string, lang: 'en' | 'de'): string {
-	if (key === 'list_row_id') return '';
+	// Internal: the row's own id, and where an email's file is kept.
+	if (key === 'list_row_id' || key === 'mail') return '';
 	return catalog.fields.find((f) => f.key === key)?.label[lang] ?? key.replaceAll('_', ' ');
 }
 

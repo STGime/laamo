@@ -108,6 +108,8 @@
 		min-height: 100dvh;
 		margin: 0 auto;
 		background: var(--white);
+		/* The app is one column: nothing in it may make the page slide sideways. */
+		overflow-x: clip;
 	}
 	/* A bar that runs along the top while something loads. */
 	.loadbar {
