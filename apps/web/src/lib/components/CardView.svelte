@@ -42,7 +42,7 @@
 	const body = $derived(text('summary') || text('body') || text('snippet') || text('page_text'));
 	const email = $derived(text('email'));
 	// A summary the helper wrote is read whole; a page's text only starts.
-	const bodyMax = $derived(text('summary') ? 900 : 320);
+	const bodyMax = $derived(text('summary') ? 2000 : 320);
 	// What a helper read out of an email or a letter: what to do, the
 	// dates, the amounts.
 	const reading = $derived(READING.filter((k) => k !== 'summary' && text(k) !== ''));

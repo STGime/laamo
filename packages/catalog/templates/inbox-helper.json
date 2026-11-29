@@ -33,7 +33,7 @@
         "id": "b3",
         "type": "think.summarize",
         "config": {
-          "length": "short",
+          "length": "detailed",
           "mode": "each",
           "language": "auto"
         }

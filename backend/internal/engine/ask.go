@@ -453,7 +453,7 @@ func (e *Engine) describeCheck(ctx context.Context, r *store.Run, p map[string]a
 		item := map[string]any{"title": cutRunes(firstOf(c, "name", "title", "subject", "vendor", "image_alt"), 120)}
 		if list != "" {
 			if sum := strings.TrimSpace(c.Text("summary")); sum != "" {
-				item["summary"] = cutRunes(sum, 800)
+				item["summary"] = cutRunes(sum, 2000)
 			}
 			var found []any
 			for _, k := range details {
