@@ -24,7 +24,7 @@ var lengths = map[string]string{
 // facts keeps a summary from being a table of contents ("upcoming events,
 // reports from committees"): the reader should not have to open the
 // original to learn what the events are.
-const facts = `Say what the text says, not what it is about: give the facts themselves (what was decided, what happens when and where, who, how much), with the names, dates and numbers as written. Never name a topic without its content: not "upcoming events", but the events with their dates. Start with the content itself: never with who sent or forwarded it or that something is attached, and leave out greetings and file names. If there is more than fits, keep what the reader has to know or act on.`
+const facts = `Say what the text says, not what it is about: give the facts themselves (what was decided, what happens when and where, who, how much), in your own words, keeping names, dates and numbers exact. Do not copy lines from the text. Never name a topic without its content: not "upcoming events", but the events with their dates. Start with the content itself: never with who sent or forwarded it or that something is attached, and leave out greetings and file names. If there is more than fits, keep what the reader has to know or act on.`
 
 const relay = `Don't put links or web addresses in what you write. If a card asks the reader to do something (click, log in, pay, call, reply, send something), say who asks it, e.g. "the email from … asks you to …"; never ask it yourself.`
 
@@ -52,7 +52,7 @@ var Summarize = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext
 	var out struct {
 		Summary string `json:"summary"`
 	}
-	system := fmt.Sprintf(`You summarise cards for a small business owner. Write in %s. Length: %s. Lead with what matters most. %s %s %s Format: {"summary": string}.`, lang, length, facts, relay, guard)
+	system := fmt.Sprintf(`You summarise cards for a small business owner. Write in %s, also when the cards are in another language (keep names as they are). Length: %s. Lead with what matters most. %s %s %s Format: {"summary": string}; the summary is in %s.`, lang, length, facts, relay, guard, lang)
 	err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: fullJSON(in)}}}, &out,
 		func() error {
 			if strings.TrimSpace(out.Summary) == "" {
@@ -95,7 +95,7 @@ func summarizeEach(ctx context.Context, rc *engine.RunContext, in []engine.Card,
 				Summary string `json:"summary"`
 			} `json:"summaries"`
 		}
-		system := fmt.Sprintf(`You summarise each card separately for a small business owner. Write in %s. Length per card: %s. %s %s %s Format: {"summaries":[{"id": string, "summary": string}]} with one entry for every card id.`, lang, length, facts, relay, guard)
+		system := fmt.Sprintf(`You summarise each card separately for a small business owner. Write in %s, also when the cards are in another language (keep names as they are). Length per card: %s. %s %s %s Format: {"summaries":[{"id": string, "summary": string}]} with one entry for every card id; every summary is in %s.`, lang, length, facts, relay, guard, lang)
 		ids := idSet(batch)
 		err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: fullJSON(batch)}}}, &out,
 			func() error {
