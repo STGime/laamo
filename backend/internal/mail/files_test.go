@@ -214,3 +214,36 @@ func TestParseReadsAPDF(t *testing.T) {
 		t.Fatalf("text %q", m.Text)
 	}
 }
+
+// Word, Excel and PowerPoint files are read: their words, line by line.
+func TestParseReadsOfficeFiles(t *testing.T) {
+	w := `<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>Minutes of the meeting</w:t></w:r></w:p>` +
+		`<w:tbl><w:tr><w:tc><w:p><w:r><w:t>30.11.2026</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t xml:space="preserve">Get-together </w:t></w:r><w:r><w:t>at 19:00</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>`
+	for name, tc := range map[string]struct {
+		files map[string]string
+		want  []string
+	}{
+		"minutes.docx": {map[string]string{"word/document.xml": w}, []string{"Minutes of the meeting\n", "30.11.2026", "Get-together at 19:00"}},
+		"prices.xlsx": {map[string]string{"xl/workbook.xml": "<workbook/>",
+			"xl/sharedStrings.xml":     `<sst><si><t>Item</t></si><si><t>Price</t></si><si><r><t>Bread</t></r><r><t> roll</t></r></si></sst>`,
+			"xl/worksheets/sheet1.xml": `<worksheet><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row><row><c t="s"><v>2</v></c><c><f>A1*2</f><v>0.45</v></c></row></sheetData></worksheet>`},
+			[]string{"Item Price\n", "Bread roll 0.45"}},
+		"talk.pptx": {map[string]string{"ppt/presentation.xml": "<p/>",
+			"ppt/slides/slide1.xml": `<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Plan for 2027</a:t></a:r></a:p></p:sld>`,
+			"ppt/slides/slide2.xml": `<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Open day in January</a:t></a:r></a:p></p:sld>`},
+			[]string{"Plan for 2027\n\nOpen day in January"}},
+		"letter.odt": {map[string]string{"mimetype": "application/vnd.oasis.opendocument.text",
+			"content.xml": `<office:document-content xmlns:office="o" xmlns:text="t"><text:h>Offer</text:h><text:p>Total 120 EUR</text:p></office:document-content>`},
+			[]string{"Offer\nTotal 120 EUR"}},
+	} {
+		m, err := mail.Parse([]byte(withAttachment("See attached.", name, "application/octet-stream", zipped(t, tc.files))))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, want := range tc.want {
+			if !strings.Contains(m.Text, "[Attachment: "+name+"]\n") || !strings.Contains(m.Text, want) {
+				t.Errorf("%s: no %q in %q", name, want, m.Text)
+			}
+		}
+	}
+}

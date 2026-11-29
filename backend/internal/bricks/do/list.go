@@ -29,7 +29,7 @@ var skipFields = map[string]bool{"page_text": true, "sources": true, "list_row_i
 	"mail":       true} // where an email's file is kept: of no use to a person
 
 // columnOrder: the usual columns come first, in this order.
-var columnOrder = []string{"result", "name", "title", "email", "phone", "website", "address", "url", "date", "time", "place", "price",
+var columnOrder = []string{"result", "name", "title", "subject", "summary", "category", "todo", "dates", "amounts", "people", "from", "from_name", "email", "phone", "website", "address", "url", "date", "time", "place", "price",
 	"vendor", "total", "net", "vat_rate", "vat_amount", "currency", "invoice_number"}
 
 // List is the Save to a list brick (do.list): every card becomes a row in

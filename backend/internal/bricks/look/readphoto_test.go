@@ -165,3 +165,29 @@ func TestReadPhotoPartsOfOneReceipt(t *testing.T) {
 		t.Fatalf("card %+v", out[0].Fields)
 	}
 }
+
+// With "keep_email" the email stays the card: what its pictures say goes
+// under its text, and an email without pictures goes on as it is.
+func TestReadPhotoKeepsTheEmail(t *testing.T) {
+	e := &eyes{answer: `{"text":"Open day 14.01.2027 from 16:00","title":"Poster for the open day"}`}
+	rc, paths := photoCtx(e, map[string]string{"1": "JPEG-1"})
+	mail := engine.Card{ID: "m1", Kind: "email"}
+	mail.Set("subject", "Poster", engine.TrustUntrusted)
+	mail.Set("text", "See the picture.", engine.TrustUntrusted)
+	out, err := look.ReadPhoto.Run(context.Background(), rc, []engine.Card{mail}, engine.Config{"keep_email": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].ID != "m1" || out[0].Kind != "email" || out[0].Text("image") != paths[0] ||
+		out[0].Text("text") != "See the picture.\n\n[Picture: Poster for the open day]\nOpen day 14.01.2027 from 16:00" ||
+		out[0].TrustOf("text") != engine.TrustUntrusted {
+		t.Fatalf("cards %+v", out)
+	}
+
+	none, _ := photoCtx(e, nil)
+	asked := len(e.reqs)
+	out, err = look.ReadPhoto.Run(context.Background(), none, []engine.Card{mail}, engine.Config{"keep_email": true})
+	if err != nil || len(out) != 1 || out[0].Text("text") != "See the picture." || len(e.reqs) != asked {
+		t.Fatalf("no pictures: %+v, %v", out, err)
+	}
+}

@@ -92,8 +92,11 @@ export function osmSource(url: unknown): string | null {
 
 /** Text too long for a row's table: it gets a line to open and close (an email's text). */
 export const LONG_CELL = 200;
+/** What a helper wrote for the reader: shown in full however long, it is what the row is for. */
+export const READING = ['summary', 'category', 'todo', 'dates', 'amounts', 'people'];
 export function longCell(key: string, v: unknown): boolean {
-	return typeof v === 'string' && (key === 'text' || v.length > LONG_CELL);
+	if (typeof v !== 'string') return false;
+	return key === 'text' || (v.length > LONG_CELL && !READING.includes(key));
 }
 
 /**

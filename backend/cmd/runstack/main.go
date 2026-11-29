@@ -14,6 +14,7 @@
 //	-set b2.query=…  set a brick setting (repeatable), e.g. a template's
 //	                 setup answers
 //	-answer text     the Tap Go answer ({answer})
+//	-email file      an email (.eml) that starts the run (Email this helper)
 //	-decide how      answers Ask me cards: approve (default; picks all,
 //	                 answers -reply), skip, or stop (leave the run waiting)
 //	-reply text      the answer to Ask me something
@@ -31,6 +32,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -45,6 +47,7 @@ import (
 	"github.com/STGime/laamo/backend/internal/engine/tmpl"
 	"github.com/STGime/laamo/backend/internal/images"
 	"github.com/STGime/laamo/backend/internal/llm"
+	"github.com/STGime/laamo/backend/internal/mail"
 	"github.com/STGime/laamo/backend/internal/osm"
 	"github.com/STGime/laamo/backend/internal/search"
 	"github.com/STGime/laamo/backend/internal/store"
@@ -63,6 +66,7 @@ type options struct {
 	lang    string
 	tz      string
 	answer  string
+	email   string
 	decide  string
 	reply   string
 	test    bool
@@ -79,6 +83,7 @@ func main() {
 	flag.StringVar(&o.lang, "lang", "en", "workspace language (en, de)")
 	flag.StringVar(&o.tz, "tz", "Europe/Berlin", "workspace timezone")
 	flag.StringVar(&o.answer, "answer", "", "the Tap Go answer ({answer})")
+	flag.StringVar(&o.email, "email", "", "an email file (.eml) that starts the run, for Email this helper (its text and files; pictures are left out)")
 	flag.StringVar(&o.decide, "decide", "", "Ask me cards: approve, skip or stop (default: approve; stop with -workspace)")
 	flag.StringVar(&o.workspace, "workspace", "", "run in this Eurobase workspace (cards show up in the app)")
 	flag.StringVar(&o.reply, "reply", "", "the answer to Ask me something")
@@ -227,6 +232,23 @@ func run(ctx context.Context, w io.Writer, path string, o options) error {
 	if o.test {
 		trigger = "test"
 	}
+	if o.email != "" {
+		rawMail, err := os.ReadFile(o.email)
+		if err != nil {
+			return err
+		}
+		m, err := mail.Parse(rawMail)
+		if err != nil {
+			return err
+		}
+		var names []string
+		for _, a := range m.Attachments {
+			names = append(names, a.Name)
+		}
+		trigger = "email"
+		maps.Copy(data, map[string]any{"from": m.From, "from_name": m.FromName, "from_signed": "no", "subject": m.Subject,
+			"text": m.Text, "attachments": strings.Join(names, ", ")})
+	}
 	r, err := eng.StartRun(ctx, engine.StartRequest{HelperID: h.ID, TriggerType: trigger, TriggerData: data})
 	if err != nil {
 		return err
@@ -312,6 +334,9 @@ func decide(ctx context.Context, w io.Writer, st store.Store, r store.Run, o opt
 		return err
 	}
 	_, _ = fmt.Fprintf(w, "    ⏸ %s: %s → %s (-decide %s)\n", fc.Type, deref(fc.Body), state, o.decide)
+	if preview, _ := json.MarshalIndent(fc.Payload["preview"], "      ", "  "); fc.Payload["list"] != nil {
+		_, _ = fmt.Fprintf(w, "      offers to save to %q:\n      %s\n", fc.Payload["list"], preview)
+	}
 	return nil
 }
 

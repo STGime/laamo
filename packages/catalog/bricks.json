@@ -364,6 +364,46 @@
       }
     },
     {
+      "key": "category",
+      "label": {
+        "en": "Kind",
+        "de": "Art"
+      },
+      "pick": true
+    },
+    {
+      "key": "todo",
+      "label": {
+        "en": "To do",
+        "de": "Zu tun"
+      },
+      "pick": true
+    },
+    {
+      "key": "dates",
+      "label": {
+        "en": "Dates",
+        "de": "Termine"
+      },
+      "pick": true
+    },
+    {
+      "key": "amounts",
+      "label": {
+        "en": "Amounts",
+        "de": "Beträge"
+      },
+      "pick": true
+    },
+    {
+      "key": "people",
+      "label": {
+        "en": "Contact",
+        "de": "Kontakt"
+      },
+      "pick": true
+    },
+    {
       "key": "sources",
       "label": {
         "en": "Sources",
@@ -1620,10 +1660,21 @@
         "de": "Foto lesen"
       },
       "does": {
-        "en": "Reads the photos you take in the app or email to this helper, e.g. a receipt. Each photo becomes a card with its picture and the text on it; a long receipt taken in several photos becomes one card.",
-        "de": "Liest die Fotos, die du in der App aufnimmst oder diesem Helfer mailst, z. B. einen Beleg. Jedes Foto wird zu einer Karte mit dem Bild und dem Text darauf; ein langer Beleg in mehreren Fotos wird zu einer Karte."
+        "en": "Reads the photos you take in the app or email to this helper, e.g. a receipt. Each photo becomes a card with its picture and the text on it; a long receipt taken in several photos becomes one card. It can also add what an email's pictures say to the email itself.",
+        "de": "Liest die Fotos, die du in der App aufnimmst oder diesem Helfer mailst, z. B. einen Beleg. Jedes Foto wird zu einer Karte mit dem Bild und dem Text darauf; ein langer Beleg in mehreren Fotos wird zu einer Karte. Er kann auch das, was auf den Bildern einer E-Mail steht, zur E-Mail selbst hinzufügen."
       },
       "sentence": [
+        {
+          "if": {
+            "keep_email": [
+              true
+            ]
+          },
+          "text": {
+            "en": "Read the email's pictures too",
+            "de": "Auch die Bilder der E-Mail lesen"
+          }
+        },
         {
           "text": {
             "en": "Read the photos",
@@ -1631,13 +1682,37 @@
           }
         }
       ],
-      "settings": [],
+      "settings": [
+        {
+          "key": "keep_email",
+          "type": "toggle",
+          "label": {
+            "en": "Add what the pictures say to the email",
+            "de": "Was auf den Bildern steht, zur E-Mail hinzufügen"
+          },
+          "help": {
+            "en": "On: an email stays one card, with its text, its files and what its pictures say. Off: every photo becomes its own card.",
+            "de": "An: Eine E-Mail bleibt eine Karte, mit ihrem Text, ihren Dateien und dem, was auf ihren Bildern steht. Aus: Jedes Foto wird eine eigene Karte."
+          },
+          "default": false
+        }
+      ],
       "card_kind": "photo",
       "adds": [
         "image",
         "image_alt",
         "more_images",
         "photo_text"
+      ],
+      "shape_if": [
+        {
+          "if": {
+            "keep_email": [
+              true
+            ]
+          },
+          "shape": "enrich"
+        }
       ]
     },
     {

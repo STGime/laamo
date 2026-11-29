@@ -168,6 +168,7 @@ type outcome struct {
 	err     error
 	problem string // shown on a Problem card
 	nothing bool   // done early: nothing came out
+	silent  bool   // no Feed card: the user ended it themselves
 }
 
 // Execute runs (or resumes) a run until it's finished. It returns an error
@@ -272,7 +273,15 @@ func (e *Engine) Execute(ctx context.Context, runID string) error {
 	// Everything was skipped (or nothing picked): nothing goes on.
 	if k := r.NextBrickIndex; k > 0 && k < len(stack.Bricks) && len(pile) == 0 &&
 		(stack.Bricks[k-1].Type == "ask.check" || stack.Bricks[k-1].Type == "ask.pick") {
-		e.finish(ctx, &r, rc, outcome{status: store.RunDone, nothing: true})
+		// "Don't save" is an answer: the user needs no card saying that
+		// nothing came of it. A card that ran out unanswered gets one.
+		said := false
+		for _, s := range steps {
+			if a, ok := stepDecision(s); ok && s.BrickID == stack.Bricks[k-1].ID && a.State == StateSkipped {
+				said = true
+			}
+		}
+		e.finish(ctx, &r, rc, outcome{status: store.RunDone, nothing: true, silent: said})
 		return nil
 	}
 
@@ -298,7 +307,7 @@ func (e *Engine) Execute(ctx context.Context, runID string) error {
 		}
 
 		if Pauses(sb.Type) {
-			err := e.pause(ctx, rc, &r, steps, i, sb, b, pile, stack.Bricks[i+1:])
+			err := e.pause(ctx, rc, &r, steps, i, sb, b, pile, stack.Bricks[:i], stack.Bricks[i+1:])
 			if errors.Is(err, errPaused) {
 				return nil // the job ends; a decision brings the run back
 			}
@@ -717,6 +726,13 @@ func (e *Engine) finish(ctx context.Context, r *store.Run, rc *RunContext, o out
 			// Feed doesn't offer "Add to list" on top.
 			if l, ok := e.savedTo(ctx, r); ok {
 				card.Payload["saved_to"] = map[string]any{"id": l.ID, "name": l.Name}
+				// Saving was the last thing it did: that is the news.
+				if !r.TestMode && e.endsWithList(ctx, r) {
+					card.Title = fmt.Sprintf(pick(de, "Saved to “%s”", "In „%s“ gespeichert"), truncate(l.Name, 60))
+					if res.n > 1 {
+						card.Title = fmt.Sprintf(pick(de, "%d saved to “%s”", "%d in „%s“ gespeichert"), res.n, truncate(l.Name, 60))
+					}
+				}
 			}
 		}
 	default:
@@ -726,6 +742,10 @@ func (e *Engine) finish(ctx context.Context, r *store.Run, rc *RunContext, o out
 		}
 		msg := cmpOr(o.problem, pick(de, "Please try again later.", "Bitte versuch es später noch mal."))
 		card.Body = &msg
+	}
+	if o.silent && card.Type == "result" && card.StepID == nil {
+		e.log().Info("run finished", "run", r.ID, "status", o.status, "card", "none")
+		return
 	}
 	if err := e.Store.CreateFeedCard(ctx, &card); err != nil {
 		e.log().Error("feed card", "run", r.ID, "err", err)
@@ -784,6 +804,19 @@ func (e *Engine) savedCards(ctx context.Context, r *store.Run) (string, []store.
 
 // savedTo finds the list a run's Save to a list brick saves to (the last
 // one that ran), if any.
+// endsWithList reports whether the run's last brick is Save to a list.
+func (e *Engine) endsWithList(ctx context.Context, r *store.Run) bool {
+	v, err := e.Store.GetHelperVersion(ctx, r.VersionID)
+	if err != nil {
+		return false
+	}
+	var stack catalog.Stack
+	if json.Unmarshal(v.Stack, &stack) != nil || len(stack.Bricks) == 0 {
+		return false
+	}
+	return stack.Bricks[len(stack.Bricks)-1].Type == "do.list"
+}
+
 func (e *Engine) savedTo(ctx context.Context, r *store.Run) (store.List, bool) {
 	ls, ok := e.Store.(store.ListStore)
 	if !ok {

@@ -425,6 +425,8 @@
 	dd {
 		margin: 0;
 		overflow-wrap: anywhere;
+		/* a helper's lists of dates or tasks: one per line */
+		white-space: pre-line;
 	}
 	.result {
 		display: flex;

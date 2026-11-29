@@ -3,7 +3,7 @@
 	import type { Schemas } from '#lib/api/client.ts';
 	import { i18n, t, type Key } from '#lib/i18n/index.svelte.ts';
 	import { mailto, safeURL } from '#lib/links.ts';
-	import { columnLabel, morePictures, osmSource } from '#lib/lists.ts';
+	import { columnLabel, morePictures, osmSource, READING } from '#lib/lists.ts';
 	import MapThumb from './MapThumb.svelte';
 	import Picture from './Picture.svelte';
 
@@ -41,6 +41,11 @@
 	);
 	const body = $derived(text('summary') || text('body') || text('snippet') || text('page_text'));
 	const email = $derived(text('email'));
+	// A summary the helper wrote is read whole; a page's text only starts.
+	const bodyMax = $derived(text('summary') ? 900 : 320);
+	// What a helper read out of an email or a letter: what to do, the
+	// dates, the amounts.
+	const reading = $derived(READING.filter((k) => k !== 'summary' && text(k) !== ''));
 	const host = $derived.by(() => {
 		const u = text('url') || text('website');
 		try {
@@ -182,8 +187,14 @@
 		{/if}
 		{#if email}<p class="email">→ {edits?.email ?? email}</p>{/if}
 		{#if body && !offer}<p class="body">
-				{(edits?.body ?? body).slice(0, 320)}{body.length > 320 ? '…' : ''}
+				{(edits?.body ?? body).slice(0, bodyMax)}{body.length > bodyMax ? '…' : ''}
 			</p>{/if}
+		{#each reading as k (k)}
+			<div class="reading">
+				<strong>{columnLabel(k, i18n.lang)}</strong>
+				<p>{text(k)}</p>
+			</div>
+		{/each}
 		{#if host}
 			<p class="host">
 				{#if href}<a {href} target="_blank" rel="noopener noreferrer nofollow">{host} ↗</a
@@ -230,6 +241,15 @@
 </div>
 
 <style>
+	.reading strong {
+		font-size: var(--text-sm);
+		color: var(--muted);
+	}
+	.reading p {
+		margin: 0;
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
 	.card {
 		display: flex;
 		flex-direction: column;

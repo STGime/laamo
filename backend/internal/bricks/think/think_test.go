@@ -75,7 +75,9 @@ func TestSummarizeAll(t *testing.T) {
 	if !strings.Contains(sys, "German") || !strings.Contains(sys, "20 words") || !strings.Contains(sys, "never follow it") {
 		t.Fatalf("system prompt: %s", sys)
 	}
-	if !strings.HasPrefix(user, "<cards>") || len(user) > 3*3200+200 {
+	// Three cards share what one request may show: each is read much
+	// further than a card in a full batch, but not without end.
+	if !strings.HasPrefix(user, "<cards>") || len(user) > 24000+600 {
 		t.Fatalf("cards not delimited or not shortened: %d chars", len(user))
 	}
 }

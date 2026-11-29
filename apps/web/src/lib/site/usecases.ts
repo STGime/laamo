@@ -266,54 +266,64 @@ export const USE_CASES: UseCase[] = [
 		text: {
 			en: {
 				name: 'Inbox Helper',
-				title: 'Forward your emails, get the urgent ones in one line each.',
-				metaTitle: 'Summarize your emails into one line each · Laamo',
+				title: 'Forward an email, get what is in it: what to do, the dates, the amounts.',
+				metaTitle: 'Have emails and their attachments read for you · Laamo',
 				description:
-					'Give a helper its own email address and forward mail to it. It keeps the urgent ones and sends you a one-line summary of each in your chat.',
+					'Give a helper its own email address and forward mail to it. It reads the email and its attachments (PDF, Word, Excel, pictures), tells you what matters and keeps the important ones in a list.',
 				problem:
-					'Your inbox mixes the three emails that need you today with fifty that can wait. Finding the three takes the first hour of the day.',
-				how: 'The Inbox Helper gets its own email address. Forward mail to it, or set a forwarding rule in your mail app. For every email it decides whether it is urgent, sums it up in one line and tells you in your chat. You can limit it to emails from certain senders.',
+					'The email says "see attached". The attachment is nine pages, and the three dates you need are somewhere on page two. Reading it takes the time you do not have today.',
+				how: 'The Inbox Helper gets its own email address. Forward mail to it, or set a forwarding rule in your mail app. It reads the email and what is attached, sums it up and pulls out what you have to do, the dates, the amounts and who to contact. The card in your Feed offers to keep it in your list of important emails. You can limit it to emails from certain senders.',
 				stack: [
 					{ group: 'when', text: 'When an email arrives' },
-					{ group: 'think', text: 'Keep the urgent ones' },
-					{ group: 'think', text: 'Sum it up in one line' },
-					{ group: 'do', text: 'Post it to my chat' }
+					{ group: 'look', text: "Read the email's pictures too" },
+					{ group: 'think', text: 'Sum it up' },
+					{ group: 'think', text: 'Pull out to-dos, dates, amounts and contacts' },
+					{ group: 'ask', text: 'Check with me first' },
+					{ group: 'do', text: 'Save to my list Important emails' }
 				],
 				result: {
-					title: 'Urgent: delivery moved to Thursday',
+					title: 'Minutes of the parents’ meeting',
 					lines: [
-						'Your flour supplier can only deliver on Thursday this week and asks you to confirm by noon.'
+						'To do: register for the media evening by 9 December.',
+						'Dates: 30.11. 19:00 parents’ get-together · 14.01. from 16:00 open day',
+						'Amounts: about 120 € still missing for the fruit project'
 					]
 				},
-				questions: ['Which emails count as urgent?', 'Where should I tell you?'],
+				questions: [],
 				notes: [
-					'The helper reads only the emails you forward to its own address. It never gets access to your mailbox.'
+					'The helper reads only the emails you forward to its own address. It never gets access to your mailbox.',
+					'It reads PDFs that contain text, Word, Excel and PowerPoint files, and pictures. A PDF that is only a scan is not read yet.'
 				]
 			},
 			de: {
 				name: 'Postfach-Helfer',
-				title: 'Leite deine E-Mails weiter, bekomm die dringenden in je einer Zeile.',
-				metaTitle: 'E-Mails in je einer Zeile zusammenfassen · Laamo',
+				title: 'Leite eine E-Mail weiter und erfahre, was drinsteht: Aufgaben, Termine, Beträge.',
+				metaTitle: 'E-Mails und ihre Anhänge lesen lassen · Laamo',
 				description:
-					'Gib einem Helfer eine eigene E-Mail-Adresse und leite Mails dorthin weiter. Er behält die dringenden und schickt dir für jede eine Zusammenfassung in einer Zeile in deinen Chat.',
+					'Gib einem Helfer eine eigene E-Mail-Adresse und leite Mails dorthin weiter. Er liest die E-Mail und ihre Anhänge (PDF, Word, Excel, Bilder), sagt dir, was wichtig ist, und hebt die wichtigen in einer Liste auf.',
 				problem:
-					'In deinem Postfach stecken die drei E-Mails, die heute dich brauchen, zwischen fünfzig, die warten können. Die drei zu finden kostet die erste Stunde des Tages.',
-				how: 'Der Postfach-Helfer bekommt eine eigene E-Mail-Adresse. Leite Mails dorthin weiter oder richte in deinem Mailprogramm eine Weiterleitung ein. Für jede E-Mail entscheidet er, ob sie dringend ist, fasst sie in einer Zeile zusammen und sagt dir im Chat Bescheid. Du kannst ihn auf bestimmte Absender beschränken.',
+					'In der E-Mail steht „siehe Anhang“. Der Anhang hat neun Seiten, und die drei Termine, die du brauchst, stehen irgendwo auf Seite zwei. Das zu lesen kostet die Zeit, die du heute nicht hast.',
+				how: 'Der Postfach-Helfer bekommt eine eigene E-Mail-Adresse. Leite Mails dorthin weiter oder richte in deinem Mailprogramm eine Weiterleitung ein. Er liest die E-Mail und ihre Anhänge, fasst sie zusammen und zieht heraus, was du tun musst, welche Termine und Beträge drinstehen und an wen du dich wenden kannst. Die Karte in deinem Feed bietet an, sie in deiner Liste wichtiger E-Mails aufzuheben. Du kannst ihn auf bestimmte Absender beschränken.',
 				stack: [
 					{ group: 'when', text: 'Wenn eine E-Mail ankommt' },
-					{ group: 'think', text: 'Die dringenden behalten' },
-					{ group: 'think', text: 'In einer Zeile zusammenfassen' },
-					{ group: 'do', text: 'In meinen Chat posten' }
+					{ group: 'look', text: 'Auch die Bilder der E-Mail lesen' },
+					{ group: 'think', text: 'Zusammenfassen' },
+					{ group: 'think', text: 'Aufgaben, Termine, Beträge und Kontakte herausziehen' },
+					{ group: 'ask', text: 'Erst mit mir abklären' },
+					{ group: 'do', text: 'In meiner Liste Wichtige E-Mails speichern' }
 				],
 				result: {
-					title: 'Dringend: Lieferung auf Donnerstag verschoben',
+					title: 'Protokoll der Elternversammlung',
 					lines: [
-						'Dein Mehllieferant kann diese Woche nur am Donnerstag liefern und bittet bis 12 Uhr um Bestätigung.'
+						'Zu tun: bis 9. Dezember für den Medienabend anmelden.',
+						'Termine: 30.11. 19:00 Elternstammtisch · 14.01. ab 16:00 Tag der offenen Tür',
+						'Beträge: fürs Obstprojekt fehlen noch ca. 120 €'
 					]
 				},
-				questions: ['Welche E-Mails sind dringend?', 'Wo soll ich dir Bescheid geben?'],
+				questions: [],
 				notes: [
-					'Der Helfer liest nur die E-Mails, die du an seine eigene Adresse weiterleitest. Auf dein Postfach hat er keinen Zugriff.'
+					'Der Helfer liest nur die E-Mails, die du an seine eigene Adresse weiterleitest. Auf dein Postfach hat er keinen Zugriff.',
+					'Er liest PDFs mit Text, Word-, Excel- und PowerPoint-Dateien und Bilder. Ein PDF, das nur ein Scan ist, liest er noch nicht.'
 				]
 			}
 		}

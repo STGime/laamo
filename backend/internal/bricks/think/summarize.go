@@ -14,7 +14,7 @@ import (
 
 var lengths = map[string]string{
 	"line":     "one sentence of at most 20 words",
-	"short":    "at most 80 words; a few short bullet points are fine",
+	"short":    "at most 80 words; a few short bullet points are fine (each on its own line, starting with \"- \")",
 	"detailed": "at most 250 words, with short paragraphs or bullet points",
 }
 
@@ -48,7 +48,7 @@ var Summarize = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext
 		Summary string `json:"summary"`
 	}
 	system := fmt.Sprintf(`You summarise cards for a small business owner. Write in %s. Length: %s. Lead with what matters most. %s %s Format: {"summary": string}.`, lang, length, relay, guard)
-	err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: cardsJSON(in)}}}, &out,
+	err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: fullJSON(in)}}}, &out,
 		func() error {
 			if strings.TrimSpace(out.Summary) == "" {
 				return errors.New(`"summary" is empty`)
@@ -92,7 +92,7 @@ func summarizeEach(ctx context.Context, rc *engine.RunContext, in []engine.Card,
 		}
 		system := fmt.Sprintf(`You summarise each card separately for a small business owner. Write in %s. Length per card: %s. %s %s Format: {"summaries":[{"id": string, "summary": string}]} with one entry for every card id.`, lang, length, relay, guard)
 		ids := idSet(batch)
-		err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: cardsJSON(batch)}}}, &out,
+		err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: fullJSON(batch)}}}, &out,
 			func() error {
 				got := map[string]bool{}
 				for _, s := range out.Summaries {

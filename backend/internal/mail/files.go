@@ -16,7 +16,8 @@ import (
 // text), the same inside a .zip or .gz, and an email attached to the email
 // (forwarded "as attachment"). Reports that mail providers send (DMARC,
 // TLS) come this way: the email itself says nothing, the file everything.
-// A PDF is read when it holds text (not a scan); office files are not.
+// A PDF is read when it holds text (not a scan); office files (Word,
+// Excel, PowerPoint, OpenDocument) too, see office.go.
 
 // MaxFileText is how much text all of an email's attachments together add
 // to what a run gets, on top of the email's own text.
@@ -37,7 +38,9 @@ func readable(name, ctype string) bool {
 	ext := strings.ToLower(path.Ext(name))
 	ct := strings.ToLower(ctype)
 	switch {
-	case textExt[ext], ext == ".gz", ext == ".zip", ext == ".eml", ext == ".pdf":
+	case textExt[ext], officeExt[ext], ext == ".gz", ext == ".zip", ext == ".eml", ext == ".pdf":
+		return true
+	case strings.HasPrefix(ct, "application/vnd.openxmlformats-officedocument."), strings.HasPrefix(ct, "application/vnd.oasis.opendocument."):
 		return true
 	case ct == "text/plain", ct == "text/csv", ct == "text/xml", ct == "application/xml", ct == "application/json",
 		ct == "application/zip", ct == "application/gzip", ct == "application/x-gzip", ct == "message/rfc822", ct == "application/pdf":
@@ -64,11 +67,15 @@ func fileText(name, ctype string, data []byte, packed bool) string {
 		inner, _ := io.ReadAll(io.LimitReader(zr, maxUnpacked))
 		return fileText(strings.TrimSuffix(name, path.Ext(name)), "", inner, true)
 	case bytes.HasPrefix(data, []byte("PK\x03\x04")):
-		if packed {
-			return ""
-		}
 		zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 		if err != nil {
+			return ""
+		}
+		// A Word, Excel or PowerPoint file is a .zip too.
+		if text, ok := officeText(zr); ok {
+			return text
+		}
+		if packed {
 			return ""
 		}
 		var parts []string
