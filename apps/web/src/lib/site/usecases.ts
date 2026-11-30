@@ -529,6 +529,72 @@ export const USE_CASES: UseCase[] = [
 			}
 		}
 	},
+	{
+		slug: 'pizza-finder',
+		avatar: '🍕',
+		text: {
+			en: {
+				name: 'Pizza Finder',
+				title: 'The cheapest pizza near you, with prices from the menus.',
+				metaTitle: 'Find the cheapest pizza near you · Laamo',
+				description:
+					'A helper that searches the menus of pizza places around you and lists the cheapest ones it finds for the pizza you name, with the price.',
+				problem:
+					'You want a Margherita tonight, and the prices are hidden in a dozen menus, each on its own website.',
+				how: 'You tap Go and say which pizza you want. The Pizza Finder searches the menus around you, reads them, pulls out the price of that pizza and shows the cheapest ones first, each with a link to the menu.',
+				stack: [
+					{ group: 'when', text: 'When I tap Go and say which pizza' },
+					{ group: 'look', text: 'Search the menus in Leipzig Plagwitz' },
+					{ group: 'look', text: 'Read each menu' },
+					{ group: 'think', text: 'Pull out the price of my pizza' },
+					{ group: 'think', text: 'Keep the cheapest' }
+				],
+				result: {
+					title: '5 places with Pizza Salami',
+					lines: [
+						'€7.50 at a pizzeria on Karl-Heine-Straße',
+						'€8.00 two streets further',
+						'3 more, each with a link to the menu'
+					]
+				},
+				questions: ['Where are you? Town and part of town.'],
+				notes: [
+					'It only knows prices that stand on a website. A menu that is only a photo or a PDF scan is not read.',
+					'Menus on the web can be out of date. The link takes you to the page, so you can check before you order.'
+				]
+			},
+			de: {
+				name: 'Pizza-Finder',
+				title: 'Die günstigste Pizza in deiner Nähe, mit Preisen aus den Speisekarten.',
+				metaTitle: 'Die günstigste Pizza in deiner Nähe finden · Laamo',
+				description:
+					'Ein Helfer, der die Speisekarten der Pizzerien um dich herum durchsucht und für deine Pizza die günstigsten auflistet, die er findet, mit Preis.',
+				problem:
+					'Du willst heute Abend eine Margherita, und die Preise stehen in einem Dutzend Speisekarten, jede auf einer anderen Website.',
+				how: 'Du tippst auf Los und sagst, welche Pizza du willst. Der Pizza-Finder sucht die Speisekarten in deiner Nähe, liest sie, holt den Preis dieser Pizza heraus und zeigt die günstigsten zuerst, jede mit Link zur Speisekarte.',
+				stack: [
+					{ group: 'when', text: 'Wenn ich auf Los tippe und sage, welche Pizza' },
+					{ group: 'look', text: 'Speisekarten in Leipzig Plagwitz suchen' },
+					{ group: 'look', text: 'Jede Speisekarte lesen' },
+					{ group: 'think', text: 'Den Preis meiner Pizza herausholen' },
+					{ group: 'think', text: 'Die günstigsten behalten' }
+				],
+				result: {
+					title: '5 Läden mit Pizza Salami',
+					lines: [
+						'7,50 € in einer Pizzeria an der Karl-Heine-Straße',
+						'8,00 € zwei Straßen weiter',
+						'3 weitere, jede mit Link zur Speisekarte'
+					]
+				},
+				questions: ['Wo bist du? Ort und Stadtteil.'],
+				notes: [
+					'Er kennt nur Preise, die auf einer Website stehen. Eine Speisekarte, die nur ein Foto oder ein PDF-Scan ist, wird nicht gelesen.',
+					'Speisekarten im Netz können veraltet sein. Der Link führt zur Seite, damit du vor dem Bestellen nachsehen kannst.'
+				]
+			}
+		}
+	},
 	...TASK_USE_CASES
 ];
 
