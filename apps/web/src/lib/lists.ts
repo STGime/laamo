@@ -4,7 +4,8 @@ import { readableDate } from './time.ts';
 
 /** A column's name: the catalog's label, or the key in words ("opening_days" → "opening days"). */
 export function columnLabel(key: string, lang: 'en' | 'de'): string {
-	if (key === 'list_row_id') return '';
+	// Internal: the row's own id, and where an email's file is kept.
+	if (key === 'list_row_id' || key === 'mail') return '';
 	return catalog.fields.find((f) => f.key === key)?.label[lang] ?? key.replaceAll('_', ' ');
 }
 
@@ -87,4 +88,23 @@ export function osmSource(url: unknown): string | null {
 		/^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/\d+$/.test(url)
 		? url
 		: null;
+}
+
+/** Text too long for a row's table: it gets a line to open and close (an email's text). */
+export const LONG_CELL = 200;
+export function longCell(key: string, v: unknown): boolean {
+	return typeof v === 'string' && (key === 'text' || v.length > LONG_CELL);
+}
+
+/**
+ * How a result reads at a glance: good, a minor problem, or a problem. A
+ * helper's result line starts with one of these words (Mail Report Checker).
+ */
+export function resultMark(v: unknown): 'good' | 'minor' | 'bad' | null {
+	if (typeof v !== 'string') return null;
+	const s = v.trim().toLowerCase();
+	if (/^(all good|ok\b|alles gut)/.test(s)) return 'good';
+	if (/^(minor problem|kleines problem)/.test(s)) return 'minor';
+	if (/^problem/.test(s)) return 'bad';
+	return null;
 }
