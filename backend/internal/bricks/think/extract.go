@@ -49,15 +49,30 @@ var detailHints = map[string]string{
 	"emails_passed":  "the number after \"Passed DMARC:\" in the report summary, digits only",
 	"emails_failed":  "the number after \"Failed DMARC:\" in the report summary, digits only",
 	"failed_sources": "what stands after \"Failed sources:\" in the report summary, as written; \"none\" if it says none",
-	"result":         "the whole line after \"Result:\" in the report summary, copied word for word (it starts with \"All good\", \"Minor problem\" or \"Problem\"); if there is no report summary: \"Problem: no report found in this email.\"",
+	// An email or letter someone has to deal with. {lang} is the language
+	// the owner reads.
+	"category": "what kind of message this is, in one or two words in {lang}, e.g. invoice, appointment, offer, order, question, complaint, minutes, information, newsletter, advertising",
+	"todo":     "what the reader has to do, in {lang}: one short line per task, each starting with \"- \" and with its deadline if one is given; null if nothing is asked of the reader",
+	"dates":    "every date, appointment and deadline mentioned that still matters, one per line as \"- DD.MM.YYYY HH:MM: what happens (where)\" in {lang}, sorted by date with the earliest first, leaving out days before today, at most 12; null if there are none",
+	"amounts":  "every amount of money mentioned, one per line as \"- amount with currency: what it is for\" in {lang}, with bank details to pay to if given; null if there are none",
+	"people":   "who to get in touch with about it: name, role and email or phone as written, one per line starting with \"- \", at most 5; null if nobody is named",
+	"result":   "the whole line after \"Result:\" in the report summary, copied word for word (it starts with \"All good\", \"Minor problem\" or \"Problem\"); if there is no report summary: \"Problem: no report found in this email.\"",
 }
 
 // amountFields are money amounts: kept only when their digits are in the
 // card, so the AI can't add up, round or invent a sum for the books.
 var amountFields = map[string]bool{"total": true, "net": true, "vat_amount": true}
 
-// maxDetailChars caps one pulled-out value.
-const maxDetailChars = 300
+// maxDetailChars caps one pulled-out value; maxListChars one that lists
+// several things (listFields).
+const (
+	maxDetailChars = 300
+	maxListChars   = 1200
+)
+
+// listFields are details that hold several lines: every date in a letter,
+// every task.
+var listFields = map[string]bool{"todo": true, "dates": true, "amounts": true, "people": true}
 
 var (
 	emailRe  = regexp.MustCompile(`^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$`)
@@ -81,13 +96,23 @@ var Extract = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, 
 	if len(fields) == 0 {
 		return in, nil
 	}
+	lang := language(rc, "auto")
+	// "Dates that still matter" needs today's date.
+	today := ""
+	if slices.Contains(fields, "dates") || slices.Contains(fields, "todo") {
+		now := time.Now()
+		if rc.Now != nil {
+			now = rc.Now()
+		}
+		today = " Today is " + now.Format("2006-01-02") + "."
+	}
 	var want []string
 	for _, f := range fields {
 		hint := detailHints[f]
 		if hint == "" {
 			hint = "free text: " + strings.ReplaceAll(f, "_", " ")
 		}
-		want = append(want, fmt.Sprintf("%q: %s", f, hint))
+		want = append(want, fmt.Sprintf("%q: %s", f, strings.ReplaceAll(hint, "{lang}", lang)))
 	}
 
 	// For which one: a page that lists many things (a menu, a price list)
@@ -123,12 +148,19 @@ var Extract = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, 
 		}
 		system := fmt.Sprintf(`You pull details out of cards for a small business owner. Details to pull out:
 %s
-Use only what the card itself says. If a detail isn't in the card, use null: never guess or make one up.%s %s Format: {"cards":[{"id": string, "fields": {detail: string or null}}]} with one entry for every card id.`,
-			"- "+strings.Join(want, "\n- "), only, guard)
+Use only what the card itself says. If a detail isn't in the card, use null: never guess or make one up.%s%s %s Format: {"cards":[{"id": string, "fields": {detail: string or null}}]} with one entry for every card id.`,
+			"- "+strings.Join(want, "\n- "), today, only, guard)
 		// Details are best effort: entries for unknown or repeated cards are
 		// left out, and a card the AI skipped just gets none. Only an answer
 		// that fits no card at all is sent back.
-		err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: cardsJSON(batch)}}}, &out,
+		// Without "for which one" the cards are read whole (a long email
+		// with its attachment); with it they were cut down to the lines
+		// about that one thing above.
+		content := fullJSON(batch)
+		if about != "" {
+			content = cardsJSON(batch)
+		}
+		err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: content}}}, &out,
 			func() error {
 				for _, c := range out.Cards {
 					if back[c.ID] != "" {
@@ -176,7 +208,11 @@ func checkDetail(field, v string, c engine.Card) (string, bool) {
 	if v == "" || strings.EqualFold(v, "null") || strings.EqualFold(v, "unknown") {
 		return "", false
 	}
-	v = cut(v, maxDetailChars)
+	if listFields[field] {
+		v = cut(v, maxListChars)
+	} else {
+		v = cut(v, maxDetailChars)
+	}
 	text := strings.ToLower(cardText(c))
 	switch field {
 	case "email":

@@ -2,12 +2,14 @@ package engine_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/STGime/laamo/backend/internal/catalog"
 	"github.com/STGime/laamo/backend/internal/engine"
 	"github.com/STGime/laamo/backend/internal/engine/tmpl"
 	"github.com/STGime/laamo/backend/internal/store"
@@ -100,6 +102,65 @@ func TestPauseSkipAllEndsQuietly(t *testing.T) {
 	if r.Status != store.RunDone || len(*seen) != 0 {
 		t.Fatalf("status %s, chat got %d", r.Status, len(*seen))
 	}
+	// The user said no themselves: no card telling them nothing came of it.
+	for _, f := range e.feed(r.ID) {
+		if f.Type == "result" {
+			t.Fatalf("a result card after skipping all: %+v", f)
+		}
+	}
+}
+
+// When all that follows is Save to a list, Check first is an offer to keep
+// the cards: it names the list and shows the summary and the details
+// pulled out, and the result says where they went.
+func TestCheckOffersToSave(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, []sb{{ID: "b1", Type: "when.tap"}})
+	l := store.List{WorkspaceID: e.ws.ID, UserID: e.ws.UserID, Name: "Important emails"}
+	if err := e.store.CreateList(ctx, &l); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(catalog.Stack{Schema: 1, Bricks: []catalog.StackBrick{
+		{ID: "b1", Type: "when.tap"}, {ID: "b2", Type: "look.search", Config: map[string]any{"query": "events"}},
+		{ID: "b3", Type: "think.extract", Config: map[string]any{"fields": []any{"todo", "dates", "amounts"}}},
+		{ID: "b4", Type: "ask.check", Config: map[string]any{"on_timeout": "skip"}},
+		{ID: "b5", Type: "do.list", Config: map[string]any{"list": l.ID, "dedupe": "none"}},
+	}})
+	v := e.store.PutHelperVersion(store.HelperVersion{WorkspaceID: e.ws.ID, UserID: e.ws.UserID, HelperID: e.helper.ID, Version: 2, Stack: raw})
+	e.helper.CurrentVersionID = &v.ID
+	e.helper = e.store.PutHelper(e.helper)
+	e.eng.Bricks["think.extract"] = engine.BrickFunc(func(_ context.Context, _ *engine.RunContext, in []engine.Card, _ engine.Config) ([]engine.Card, error) {
+		for i := range in {
+			in[i].Set("summary", "Minutes of the meeting.", engine.TrustExtracted)
+			in[i].Set("dates", "- 30.11.2026 19:00: get-together", engine.TrustExtracted)
+			in[i].Set("todo", "- register by 9 December", engine.TrustExtracted)
+		}
+		return in, nil
+	})
+	e.eng.Bricks["do.list"] = engine.BrickFunc(func(_ context.Context, _ *engine.RunContext, in []engine.Card, _ engine.Config) ([]engine.Card, error) {
+		return in, nil
+	})
+	fc := e.waiting(e.run(e.start("manual", false)))
+	preview, _ := fc.Payload["preview"].([]any)
+	first, _ := preview[0].(map[string]any)
+	details, _ := first["details"].([]any)
+	if fc.Payload["list"] != "Important emails" || fc.Payload["sends"] != false || first["summary"] != "Minutes of the meeting." || len(details) != 2 {
+		t.Fatalf("payload %+v", fc.Payload)
+	}
+	// In the order the helper was told to pull them out; nothing for what wasn't found.
+	if d, _ := details[0].(map[string]any); d["key"] != "todo" || d["value"] != "- register by 9 December" {
+		t.Fatalf("details %+v", details)
+	}
+	r := e.decide(e.get(*fc.RunID), engine.StateApproved, engine.Decision{})
+	for _, f := range e.feed(r.ID) {
+		if f.Type == "result" {
+			if f.Title != "5 saved to “Important emails”" {
+				t.Fatalf("result title %q", f.Title)
+			}
+			return
+		}
+	}
+	t.Fatal("no result card")
 }
 
 // An unanswered Check first expires: "skip" drops everything, "go" goes

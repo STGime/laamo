@@ -264,7 +264,7 @@ var errPaused = errors.New("waiting for the user")
 // is the step id, so a retried job can't make a second one) and sets the
 // run waiting. It is safe to repeat.
 func (e *Engine) pause(ctx context.Context, rc *RunContext, r *store.Run, steps []store.Step, i int,
-	sb catalog.StackBrick, b *catalog.Brick, pile []Card, rest []catalog.StackBrick) error {
+	sb catalog.StackBrick, b *catalog.Brick, pile []Card, before, rest []catalog.StackBrick) error {
 	var step store.Step
 	for _, s := range steps {
 		if s.BrickID == sb.ID && s.Status == "waiting" && s.Attempt >= step.Attempt {
@@ -312,7 +312,7 @@ func (e *Engine) pause(ctx context.Context, rc *RunContext, r *store.Run, steps 
 		RunID: &r.ID, StepID: &step.ID, Type: feedType(sb.Type), Title: rc.Helper.Name,
 		Body: new(askText(sb.Type, cfg, len(pile), rc.Workspace.Locale)), Payload: askPayload(sb, cfg, len(pile))}
 	if sb.Type == "ask.check" {
-		e.describeCheck(fc.Payload, pile, rest)
+		e.describeCheck(ctx, r, fc.Payload, pile, before, rest)
 	}
 	fc.Payload["test"] = r.TestMode // the Feed marks it "Test run"
 	if h := cfg.Int("timeout_h"); sb.Type == "ask.check" && h > 0 {
@@ -404,7 +404,12 @@ func (e *Engine) resume(ctx context.Context, r *store.Run, stack catalog.Stack) 
 // the cards are drafts (they have a body), whether anything after this
 // step sends them anywhere (a Do brick other than Save to a list), and the
 // first few, so the card can show them without opening the pile.
-func (e *Engine) describeCheck(p map[string]any, pile []Card, rest []catalog.StackBrick) {
+//
+// When all that follows is Save to a list, the card is an offer ("Save to
+// “Important emails”?"): it names the list, and the first cards come with
+// their summary and the details pulled out before, so the user can decide
+// (and has what they need) without opening anything.
+func (e *Engine) describeCheck(ctx context.Context, r *store.Run, p map[string]any, pile []Card, before, rest []catalog.StackBrick) {
 	drafts := len(pile) > 0
 	for _, c := range pile {
 		if strings.TrimSpace(c.Text("body")) == "" {
@@ -417,9 +422,49 @@ func (e *Engine) describeCheck(p map[string]any, pile []Card, rest []catalog.Sta
 			sends = true
 		}
 	}
+	// The details the helper pulled out, in the order it was told to.
+	var details []string
+	for _, sb := range before {
+		if sb.Type != "think.extract" {
+			continue
+		}
+		fields, _ := sb.Config["fields"].([]any)
+		for _, f := range fields {
+			if k, ok := f.(string); ok && !slices.Contains(details, k) {
+				details = append(details, k)
+			}
+		}
+	}
+	list := ""
+	if ls, ok := e.Store.(store.ListStore); ok && !sends {
+		for _, sb := range rest {
+			if id, _ := sb.Config["list"].(string); sb.Type == "do.list" && id != "" && list == "" {
+				if l, err := ls.GetList(ctx, id); err == nil && l.WorkspaceID == r.WorkspaceID {
+					list = l.Name
+				}
+			}
+		}
+	}
+	if list != "" {
+		p["list"] = cutRunes(list, 80)
+	}
 	var preview []any
 	for _, c := range pile[:min(3, len(pile))] {
-		item := map[string]any{"title": cutRunes(firstOf(c, "name", "title", "subject"), 120)}
+		item := map[string]any{"title": cutRunes(firstOf(c, "name", "title", "subject", "vendor", "image_alt"), 120)}
+		if list != "" {
+			if sum := strings.TrimSpace(c.Text("summary")); sum != "" {
+				item["summary"] = cutRunes(sum, 2000)
+			}
+			var found []any
+			for _, k := range details {
+				if v := strings.TrimSpace(c.Text(k)); v != "" {
+					found = append(found, map[string]any{"key": k, "value": cutRunes(v, 1200)})
+				}
+			}
+			if len(found) > 0 {
+				item["details"] = found
+			}
+		}
 		if to := c.Text("email"); to != "" {
 			item["to"] = cutRunes(to, 200)
 		}

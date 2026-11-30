@@ -7,50 +7,13 @@
     "de": "Postfach-Helfer"
   },
   "promise": {
-    "en": "Forward emails to its address. It tells you about the urgent ones in one line, in your chat.",
-    "de": "Leite E-Mails an seine Adresse weiter. Es meldet dir die dringenden in einer Zeile in deinem Chat."
+    "en": "Forward an email to its address. It reads the email and what is attached (PDF, Word, Excel, pictures), tells you what it is about, what you have to do, the dates and the amounts, and offers to keep it in your list of important emails.",
+    "de": "Leite eine E-Mail an seine Adresse weiter. Er liest die E-Mail und ihre Anhänge (PDF, Word, Excel, Bilder), sagt dir, worum es geht, was du tun musst, welche Termine und Beträge drinstehen, und bietet an, sie in deiner Liste wichtiger E-Mails aufzuheben."
   },
   "category": "sort_emails",
   "avatar": "📥",
   "sort_order": 35,
-  "setup_questions": [
-    {
-      "key": "urgent",
-      "type": "text",
-      "question": {
-        "en": "Which emails count as urgent?",
-        "de": "Welche E-Mails sind dringend?"
-      },
-      "placeholder": {
-        "en": "from customers, about orders, invoices or complaints",
-        "de": "von Kunden, zu Bestellungen, Rechnungen oder Beschwerden"
-      },
-      "fills": [
-        {
-          "brick": "b2",
-          "setting": "criteria",
-          "text": {
-            "en": "are urgent for me. Urgent means: {value}",
-            "de": "für mich dringend sind. Dringend heißt: {value}"
-          }
-        }
-      ]
-    },
-    {
-      "key": "chat",
-      "type": "place",
-      "question": {
-        "en": "Where should I tell you?",
-        "de": "Wo soll ich dir Bescheid geben?"
-      },
-      "fills": [
-        {
-          "brick": "b4",
-          "setting": "place"
-        }
-      ]
-    }
-  ],
+  "setup_questions": [],
   "stack": {
     "schema": 1,
     "bricks": [
@@ -61,38 +24,62 @@
       },
       {
         "id": "b2",
-        "type": "think.keep",
+        "type": "look.read_photo",
         "config": {
-          "criteria": "",
-          "max": 1,
-          "sort": "original"
+          "keep_email": true
         }
       },
       {
         "id": "b3",
         "type": "think.summarize",
         "config": {
-          "length": "line",
+          "length": "detailed",
           "mode": "each",
           "language": "auto"
         }
       },
       {
         "id": "b4",
-        "type": "do.chat",
+        "type": "think.extract",
         "config": {
-          "mode": "one"
+          "fields": [
+            "category",
+            "todo",
+            "dates",
+            "amounts",
+            "people"
+          ],
+          "only_found": false
+        }
+      },
+      {
+        "id": "b5",
+        "type": "ask.check",
+        "config": {
+          "timeout_h": 168,
+          "on_timeout": "skip"
+        }
+      },
+      {
+        "id": "b6",
+        "type": "do.list",
+        "config": {
+          "list": {
+            "en": "Important emails",
+            "de": "Wichtige E-Mails"
+          },
+          "dedupe": "none",
+          "only_new": false
         }
       }
     ],
     "limits": {
       "max_cards": 5,
       "max_external_emails": 0,
-      "max_cost_eur": 0.05
+      "max_cost_eur": 0.1
     }
   },
   "required": {
-    "brain": true,
-    "places": ["discord", "slack", "teams", "telegram"]
+    "brain": true
   }
 }

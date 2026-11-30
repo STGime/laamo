@@ -16,23 +16,14 @@
       "key": "topic",
       "type": "text",
       "question": {
-        "en": "What should the posts be about?",
-        "de": "Worum sollen die Posts gehen?"
+        "en": "What should the posts be about? Give several topics, with commas between: they take turns.",
+        "de": "Worum sollen die Posts gehen? Nenne mehrere Themen, mit Komma getrennt: Sie wechseln sich ab."
       },
       "placeholder": {
-        "en": "our bread of the week and why it is worth a visit",
-        "de": "unser Brot der Woche und warum sich ein Besuch lohnt"
+        "en": "our bread of the week, the team, how we bake, seasonal cakes",
+        "de": "unser Brot der Woche, das Team, wie wir backen, Kuchen der Saison"
       },
-      "fills": [
-        {
-          "brick": "b2",
-          "setting": "what",
-          "text": {
-            "en": "a short social media post for {my business} about: {value}. Two or three sentences, friendly and concrete, a new angle each time, at most two hashtags at the end.",
-            "de": "einen kurzen Social-Media-Post für {my business} über: {value}. Zwei bis drei Sätze, freundlich und konkret, jedes Mal ein neuer Blickwinkel, höchstens zwei Hashtags am Ende."
-          }
-        }
-      ]
+      "fills": [{ "brick": "b2", "setting": "topics" }]
     },
     {
       "key": "accounts",
@@ -55,7 +46,15 @@
       {
         "id": "b2",
         "type": "think.write",
-        "config": { "tone": 0.3, "mode": "all", "signature": false }
+        "config": {
+          "what": {
+            "en": "a short social media post for {my business}. Two or three sentences, friendly and concrete, at most two hashtags at the end.",
+            "de": "einen kurzen Social-Media-Post für {my business}. Zwei bis drei Sätze, freundlich und konkret, höchstens zwei Hashtags am Ende."
+          },
+          "tone": 0.3,
+          "mode": "all",
+          "signature": false
+        }
       },
       {
         "id": "b3",

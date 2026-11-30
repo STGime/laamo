@@ -266,54 +266,64 @@ export const USE_CASES: UseCase[] = [
 		text: {
 			en: {
 				name: 'Inbox Helper',
-				title: 'Forward your emails, get the urgent ones in one line each.',
-				metaTitle: 'Summarize your emails into one line each · Laamo',
+				title: 'Forward an email, get what is in it: what to do, the dates, the amounts.',
+				metaTitle: 'Have emails and their attachments read for you · Laamo',
 				description:
-					'Give a helper its own email address and forward mail to it. It keeps the urgent ones and sends you a one-line summary of each in your chat.',
+					'Give a helper its own email address and forward mail to it. It reads the email and its attachments (PDF, Word, Excel, pictures), tells you what matters and keeps the important ones in a list.',
 				problem:
-					'Your inbox mixes the three emails that need you today with fifty that can wait. Finding the three takes the first hour of the day.',
-				how: 'The Inbox Helper gets its own email address. Forward mail to it, or set a forwarding rule in your mail app. For every email it decides whether it is urgent, sums it up in one line and tells you in your chat. You can limit it to emails from certain senders.',
+					'The email says "see attached". The attachment is nine pages, and the three dates you need are somewhere on page two. Reading it takes the time you do not have today.',
+				how: 'The Inbox Helper gets its own email address. Forward mail to it, or set a forwarding rule in your mail app. It reads the email and what is attached, sums it up and pulls out what you have to do, the dates, the amounts and who to contact. The card in your Feed offers to keep it in your list of important emails. You can limit it to emails from certain senders.',
 				stack: [
 					{ group: 'when', text: 'When an email arrives' },
-					{ group: 'think', text: 'Keep the urgent ones' },
-					{ group: 'think', text: 'Sum it up in one line' },
-					{ group: 'do', text: 'Post it to my chat' }
+					{ group: 'look', text: "Read the email's pictures too" },
+					{ group: 'think', text: 'Sum it up' },
+					{ group: 'think', text: 'Pull out to-dos, dates, amounts and contacts' },
+					{ group: 'ask', text: 'Check with me first' },
+					{ group: 'do', text: 'Save to my list Important emails' }
 				],
 				result: {
-					title: 'Urgent: delivery moved to Thursday',
+					title: 'Minutes of the parents’ meeting',
 					lines: [
-						'Your flour supplier can only deliver on Thursday this week and asks you to confirm by noon.'
+						'To do: register for the media evening by 9 December.',
+						'Dates: 30.11. 19:00 parents’ get-together · 14.01. from 16:00 open day',
+						'Amounts: about 120 € still missing for the fruit project'
 					]
 				},
-				questions: ['Which emails count as urgent?', 'Where should I tell you?'],
+				questions: [],
 				notes: [
-					'The helper reads only the emails you forward to its own address. It never gets access to your mailbox.'
+					'The helper reads only the emails you forward to its own address. It never gets access to your mailbox.',
+					'It reads PDFs that contain text, Word, Excel and PowerPoint files, and pictures. A PDF that is only a scan is not read yet.'
 				]
 			},
 			de: {
 				name: 'Postfach-Helfer',
-				title: 'Leite deine E-Mails weiter, bekomm die dringenden in je einer Zeile.',
-				metaTitle: 'E-Mails in je einer Zeile zusammenfassen · Laamo',
+				title: 'Leite eine E-Mail weiter und erfahre, was drinsteht: Aufgaben, Termine, Beträge.',
+				metaTitle: 'E-Mails und ihre Anhänge lesen lassen · Laamo',
 				description:
-					'Gib einem Helfer eine eigene E-Mail-Adresse und leite Mails dorthin weiter. Er behält die dringenden und schickt dir für jede eine Zusammenfassung in einer Zeile in deinen Chat.',
+					'Gib einem Helfer eine eigene E-Mail-Adresse und leite Mails dorthin weiter. Er liest die E-Mail und ihre Anhänge (PDF, Word, Excel, Bilder), sagt dir, was wichtig ist, und hebt die wichtigen in einer Liste auf.',
 				problem:
-					'In deinem Postfach stecken die drei E-Mails, die heute dich brauchen, zwischen fünfzig, die warten können. Die drei zu finden kostet die erste Stunde des Tages.',
-				how: 'Der Postfach-Helfer bekommt eine eigene E-Mail-Adresse. Leite Mails dorthin weiter oder richte in deinem Mailprogramm eine Weiterleitung ein. Für jede E-Mail entscheidet er, ob sie dringend ist, fasst sie in einer Zeile zusammen und sagt dir im Chat Bescheid. Du kannst ihn auf bestimmte Absender beschränken.',
+					'In der E-Mail steht „siehe Anhang“. Der Anhang hat neun Seiten, und die drei Termine, die du brauchst, stehen irgendwo auf Seite zwei. Das zu lesen kostet die Zeit, die du heute nicht hast.',
+				how: 'Der Postfach-Helfer bekommt eine eigene E-Mail-Adresse. Leite Mails dorthin weiter oder richte in deinem Mailprogramm eine Weiterleitung ein. Er liest die E-Mail und ihre Anhänge, fasst sie zusammen und zieht heraus, was du tun musst, welche Termine und Beträge drinstehen und an wen du dich wenden kannst. Die Karte in deinem Feed bietet an, sie in deiner Liste wichtiger E-Mails aufzuheben. Du kannst ihn auf bestimmte Absender beschränken.',
 				stack: [
 					{ group: 'when', text: 'Wenn eine E-Mail ankommt' },
-					{ group: 'think', text: 'Die dringenden behalten' },
-					{ group: 'think', text: 'In einer Zeile zusammenfassen' },
-					{ group: 'do', text: 'In meinen Chat posten' }
+					{ group: 'look', text: 'Auch die Bilder der E-Mail lesen' },
+					{ group: 'think', text: 'Zusammenfassen' },
+					{ group: 'think', text: 'Aufgaben, Termine, Beträge und Kontakte herausziehen' },
+					{ group: 'ask', text: 'Erst mit mir abklären' },
+					{ group: 'do', text: 'In meiner Liste Wichtige E-Mails speichern' }
 				],
 				result: {
-					title: 'Dringend: Lieferung auf Donnerstag verschoben',
+					title: 'Protokoll der Elternversammlung',
 					lines: [
-						'Dein Mehllieferant kann diese Woche nur am Donnerstag liefern und bittet bis 12 Uhr um Bestätigung.'
+						'Zu tun: bis 9. Dezember für den Medienabend anmelden.',
+						'Termine: 30.11. 19:00 Elternstammtisch · 14.01. ab 16:00 Tag der offenen Tür',
+						'Beträge: fürs Obstprojekt fehlen noch ca. 120 €'
 					]
 				},
-				questions: ['Welche E-Mails sind dringend?', 'Wo soll ich dir Bescheid geben?'],
+				questions: [],
 				notes: [
-					'Der Helfer liest nur die E-Mails, die du an seine eigene Adresse weiterleitest. Auf dein Postfach hat er keinen Zugriff.'
+					'Der Helfer liest nur die E-Mails, die du an seine eigene Adresse weiterleitest. Auf dein Postfach hat er keinen Zugriff.',
+					'Er liest PDFs mit Text, Word-, Excel- und PowerPoint-Dateien und Bilder. Ein PDF, das nur ein Scan ist, liest er noch nicht.'
 				]
 			}
 		}
@@ -400,7 +410,7 @@ export const USE_CASES: UseCase[] = [
 					'A helper that writes a post about your business every week, makes a picture for it and, after your OK, publishes it to your social accounts with Posta.',
 				problem:
 					'Posting regularly keeps your business visible, but finding a topic, writing the text and making a picture eats an evening every week.',
-				how: 'Every Monday morning the Social Poster writes a short post about the topic you gave it, with a new angle each time, and makes a picture for it. You check the post in your Feed and change what you like. After your OK, Posta publishes it to the social accounts you picked.',
+				how: 'Every Monday morning the Social Poster writes a short post and makes a picture for it. You check the post in your Feed and change what you like. After your OK, Posta publishes it to the social accounts you picked. Give it several topics and they take turns, one each week. It knows what it posted before and does not repeat itself.',
 				stack: [
 					{ group: 'when', text: 'Every Monday at 8:00' },
 					{ group: 'think', text: 'Write a post about my topic' },
@@ -417,7 +427,7 @@ export const USE_CASES: UseCase[] = [
 				},
 				questions: [
 					'What is your business about? (remembered)',
-					'What should the posts be about?',
+					'What should the posts be about? (several topics take turns)',
 					'Which social accounts?'
 				],
 				notes: [
@@ -433,7 +443,7 @@ export const USE_CASES: UseCase[] = [
 					'Ein Helfer, der jede Woche einen Beitrag über dein Geschäft schreibt, ein Bild dazu macht und ihn nach deinem OK mit Posta auf deinen Social-Media-Konten veröffentlicht.',
 				problem:
 					'Regelmäßig posten hält dein Geschäft sichtbar, aber Thema finden, Text schreiben und Bild machen kostet jede Woche einen Abend.',
-				how: 'Jeden Montagmorgen schreibt der Social-Poster einen kurzen Beitrag zu dem Thema, das du ihm gegeben hast, jedes Mal mit einem neuen Blickwinkel, und macht ein Bild dazu. Du prüfst den Beitrag in deinem Feed und änderst, was du willst. Nach deinem OK veröffentlicht Posta ihn auf den Konten, die du gewählt hast.',
+				how: 'Jeden Montagmorgen schreibt der Social-Poster einen kurzen Beitrag und macht ein Bild dazu. Du prüfst den Beitrag in deinem Feed und änderst, was du willst. Nach deinem OK veröffentlicht Posta ihn auf den Konten, die du gewählt hast. Gib ihm mehrere Themen, dann wechseln sie sich ab, jede Woche eins. Er weiß, was er schon gepostet hat, und wiederholt sich nicht.',
 				stack: [
 					{ group: 'when', text: 'Jeden Montag um 8:00' },
 					{ group: 'think', text: 'Einen Beitrag zu meinem Thema schreiben' },
@@ -450,7 +460,7 @@ export const USE_CASES: UseCase[] = [
 				},
 				questions: [
 					'Worum geht es in deinem Geschäft? (wird gemerkt)',
-					'Worum sollen die Beiträge gehen?',
+					'Worum sollen die Beiträge gehen? (mehrere Themen wechseln sich ab)',
 					'Welche Social-Media-Konten?'
 				],
 				notes: [
@@ -516,6 +526,72 @@ export const USE_CASES: UseCase[] = [
 				},
 				questions: ['Welche Stadt? (wird gemerkt)'],
 				notes: ['Probier es jetzt ohne Konto aus: Wähle den Wochenend-Scout auf der Demo-Seite.']
+			}
+		}
+	},
+	{
+		slug: 'pizza-finder',
+		avatar: '🍕',
+		text: {
+			en: {
+				name: 'Pizza Finder',
+				title: 'The cheapest pizza near you, with prices from the menus.',
+				metaTitle: 'Find the cheapest pizza near you · Laamo',
+				description:
+					'A helper that searches the menus of pizza places around you and lists the cheapest ones it finds for the pizza you name, with the price.',
+				problem:
+					'You want a Margherita tonight, and the prices are hidden in a dozen menus, each on its own website.',
+				how: 'You tap Go and say which pizza you want. The Pizza Finder searches the menus around you, reads them, pulls out the price of that pizza and shows the cheapest ones first, each with a link to the menu.',
+				stack: [
+					{ group: 'when', text: 'When I tap Go and say which pizza' },
+					{ group: 'look', text: 'Search the menus in Leipzig Plagwitz' },
+					{ group: 'look', text: 'Read each menu' },
+					{ group: 'think', text: 'Pull out the price of my pizza' },
+					{ group: 'think', text: 'Keep the cheapest' }
+				],
+				result: {
+					title: '5 places with Pizza Salami',
+					lines: [
+						'€7.50 at a pizzeria on Karl-Heine-Straße',
+						'€8.00 two streets further',
+						'3 more, each with a link to the menu'
+					]
+				},
+				questions: ['Where are you? Town and part of town.'],
+				notes: [
+					'It only knows prices that stand on a website. A menu that is only a photo or a PDF scan is not read.',
+					'Menus on the web can be out of date. The link takes you to the page, so you can check before you order.'
+				]
+			},
+			de: {
+				name: 'Pizza-Finder',
+				title: 'Die günstigste Pizza in deiner Nähe, mit Preisen aus den Speisekarten.',
+				metaTitle: 'Die günstigste Pizza in deiner Nähe finden · Laamo',
+				description:
+					'Ein Helfer, der die Speisekarten der Pizzerien um dich herum durchsucht und für deine Pizza die günstigsten auflistet, die er findet, mit Preis.',
+				problem:
+					'Du willst heute Abend eine Margherita, und die Preise stehen in einem Dutzend Speisekarten, jede auf einer anderen Website.',
+				how: 'Du tippst auf Los und sagst, welche Pizza du willst. Der Pizza-Finder sucht die Speisekarten in deiner Nähe, liest sie, holt den Preis dieser Pizza heraus und zeigt die günstigsten zuerst, jede mit Link zur Speisekarte.',
+				stack: [
+					{ group: 'when', text: 'Wenn ich auf Los tippe und sage, welche Pizza' },
+					{ group: 'look', text: 'Speisekarten in Leipzig Plagwitz suchen' },
+					{ group: 'look', text: 'Jede Speisekarte lesen' },
+					{ group: 'think', text: 'Den Preis meiner Pizza herausholen' },
+					{ group: 'think', text: 'Die günstigsten behalten' }
+				],
+				result: {
+					title: '5 Läden mit Pizza Salami',
+					lines: [
+						'7,50 € in einer Pizzeria an der Karl-Heine-Straße',
+						'8,00 € zwei Straßen weiter',
+						'3 weitere, jede mit Link zur Speisekarte'
+					]
+				},
+				questions: ['Wo bist du? Ort und Stadtteil.'],
+				notes: [
+					'Er kennt nur Preise, die auf einer Website stehen. Eine Speisekarte, die nur ein Foto oder ein PDF-Scan ist, wird nicht gelesen.',
+					'Speisekarten im Netz können veraltet sein. Der Link führt zur Seite, damit du vor dem Bestellen nachsehen kannst.'
+				]
 			}
 		}
 	},

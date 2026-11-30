@@ -16,6 +16,9 @@ import (
 const (
 	maxFieldChars = 1500 // per field sent to the model
 	maxCardChars  = 3000 // per card
+	// maxReadChars is what one request shows the model when it reads cards
+	// in full (see fullJSON): about ten cards' worth.
+	maxReadChars = 24000
 )
 
 // guard is the shared part of every Think system prompt.
@@ -44,6 +47,22 @@ func shortIDs(batch []engine.Card) (prompt []engine.Card, back map[string]string
 
 // cardsJSON renders cards for a prompt: text fields only, shortened.
 func cardsJSON(cards []engine.Card) string {
+	return render(cards, maxFieldChars, maxCardChars)
+}
+
+// fullJSON is cardsJSON for bricks that have to read what a card says to
+// the end (sum it up, pull out details): few cards share the room many
+// would get, so one email with a ten-page attachment is read whole, not
+// its first page only.
+func fullJSON(cards []engine.Card) string {
+	room := maxCardChars
+	if n := len(cards); n > 0 {
+		room = max(maxCardChars, maxReadChars/n)
+	}
+	return render(cards, room, room)
+}
+
+func render(cards []engine.Card, maxField, maxCard int) string {
 	out := make([]promptCard, len(cards))
 	for i, c := range cards {
 		pc := promptCard{ID: c.ID, Kind: c.Kind, Fields: map[string]string{}}
@@ -53,10 +72,10 @@ func cardsJSON(cards []engine.Card) string {
 				continue
 			}
 			v := strings.TrimSpace(c.Text(k))
-			if v == "" || total >= maxCardChars {
+			if v == "" || total >= maxCard {
 				continue
 			}
-			v = cut(v, min(maxFieldChars, maxCardChars-total))
+			v = cut(v, min(maxField, maxCard-total))
 			total += len([]rune(v))
 			pc.Fields[k] = v
 		}

@@ -10,6 +10,7 @@
 	import { i18n, t, type Key } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/session.svelte.ts';
 	import { hostOf, safeURL } from '#lib/links.ts';
+	import { columnLabel } from '#lib/lists.ts';
 	import { ago, when } from '#lib/time.ts';
 	import AddToList from './AddToList.svelte';
 	import Picture from './Picture.svelte';
@@ -184,18 +185,27 @@
 	// check"; the first few show right here.
 	const drafts = $derived(card.payload.drafts === true);
 	const sends = $derived(card.payload.sends !== false);
+	// All that follows is Save to a list: the card is an offer to keep
+	// them, and shows what the helper found out right away.
+	const offerList = $derived(typeof card.payload.list === 'string' ? card.payload.list : '');
 	const checkTitle = $derived(
-		drafts && !sends
-			? t('feed.check.draftsTitle', { n: count })
-			: sends
-				? t('feed.check.title', { n: count })
-				: t('feed.check.goOnTitle', { n: count })
+		offerList
+			? t('feed.check.saveTitle', { n: count, name: offerList })
+			: drafts && !sends
+				? t('feed.check.draftsTitle', { n: count })
+				: sends
+					? t('feed.check.title', { n: count })
+					: t('feed.check.goOnTitle', { n: count })
 	);
+	type Preview = {
+		title?: string;
+		to?: string;
+		subject?: string;
+		summary?: string;
+		details?: { key: string; value: string }[];
+	};
 	const checkPreview = $derived(
-		(
-			(card.payload.preview as { title?: string; to?: string; subject?: string }[] | undefined) ??
-			[]
-		).filter((p) => p.title)
+		((card.payload.preview as Preview[] | undefined) ?? []).filter((p) => p.title)
 	);
 </script>
 
@@ -238,7 +248,23 @@
 		{/if}
 	</p>
 
-	{#if card.type === 'approval'}
+	{#if card.type === 'approval' && isOpen && offerList && checkPreview.length}
+		<!-- An offer to keep what the helper read: all of it is right here. -->
+		{#each checkPreview as p, i (i)}
+			<div class="found">
+				<h3 class="display">{p.title}</h3>
+				{#if p.summary}<p class="body lines">{p.summary}</p>{/if}
+				{#each p.details ?? [] as d (d.key)}
+					<h4>{columnLabel(d.key, i18n.lang) || d.key}</h4>
+					<p class="lines">{d.value}</p>
+				{/each}
+			</div>
+		{/each}
+		{#if count > checkPreview.length}
+			<p class="note">{t('feed.check.more', { n: count - checkPreview.length })}</p>
+		{/if}
+		<p class="ask">{checkTitle}</p>
+	{:else if card.type === 'approval'}
 		<h3 class="display">
 			{isOpen ? checkTitle : card.title}
 		</h3>
@@ -248,7 +274,7 @@
 					<li>
 						<strong>{p.title}</strong>
 						{#if p.to}<span>→ {p.to}</span>{/if}
-						{#if p.subject}<span class="subject">{p.subject}</span>{/if}
+						{#if p.subject && p.subject !== p.title}<span class="subject">{p.subject}</span>{/if}
 					</li>
 				{/each}
 				{#if count > checkPreview.length}
@@ -276,11 +302,11 @@
 		{#if card.type === 'approval'}
 			<div class="actions three">
 				<button class="btn primary" disabled={busy} onclick={() => decide({ state: 'approved' })}
-					>{t('feed.check.approveAll')}</button
+					>{offerList ? t('feed.check.save') : t('feed.check.approveAll')}</button
 				>
 				<button class="btn" disabled={busy} onclick={openPile}>{t('feed.check.look')}</button>
 				<button class="btn" disabled={busy} onclick={() => decide({ state: 'skipped' })}
-					>{t('feed.check.skipAll')}</button
+					>{offerList ? t('feed.check.dontSave') : t('feed.check.skipAll')}</button
 				>
 			</div>
 		{:else if card.type === 'pick'}
@@ -653,6 +679,31 @@
 	}
 	.preview .more {
 		color: var(--muted);
+	}
+	.found {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.found + .found {
+		margin-top: var(--space-3);
+		padding-top: var(--space-3);
+		border-top: var(--border);
+	}
+	.found h4 {
+		margin: var(--space-3) 0 0;
+		font-size: var(--text-sm);
+		color: var(--muted);
+		font-weight: 700;
+	}
+	.found p {
+		margin: var(--space-1) 0 0;
+	}
+	.lines {
+		white-space: pre-line;
+	}
+	.ask {
+		margin: var(--space-3) 0 0;
+		font-weight: 700;
 	}
 	.note {
 		margin: var(--space-2) 0 0;

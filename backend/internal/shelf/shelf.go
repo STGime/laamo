@@ -227,6 +227,19 @@ func Install(cat *catalog.Catalog, t catalog.Template, ws store.Workspace, answe
 				stack.Bricks[i].Config[f.Setting] = ids
 				continue
 			}
+			if b, ok := cat.Brick(stack.Bricks[i].Type); ok {
+				if set, ok := b.Setting(f.Setting); ok && set.Type == "tags" {
+					// Several in one answer: commas, semicolons or lines between.
+					var tags []any
+					for _, t := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
+						if t = strings.TrimSpace(t); t != "" {
+							tags = append(tags, t)
+						}
+					}
+					stack.Bricks[i].Config[f.Setting] = tags
+					continue
+				}
+			}
 			stack.Bricks[i].Config[f.Setting] = v
 		}
 	}
