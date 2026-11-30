@@ -101,19 +101,19 @@ func cutRunes(s string, n int) string {
 // same post again. Write it is shown what it wrote before.
 const (
 	writtenRuns  = 12 // how far back to look
-	writtenTexts = 6  // how many earlier texts are shown
+	writtenTexts = 12 // how many earlier texts are given (Write it shows the newest few)
 	writtenChars = 700
 )
 
 // written loads what the current brick wrote on the helper's earlier runs,
 // newest first. It's a hint, so a failure gives nothing instead of an error.
-func (e *Engine) written(ctx context.Context, rc *RunContext) []string {
+func (e *Engine) written(ctx context.Context, rc *RunContext) []Written {
 	runs, err := e.Store.ListRuns(ctx, store.RunFilter{WorkspaceID: rc.Run.WorkspaceID, HelperID: rc.Helper.ID, Limit: writtenRuns + 1})
 	if err != nil {
 		rc.Log.Warn("couldn't load earlier runs", "err", err)
 		return nil
 	}
-	var out []string
+	var out []Written
 	for _, r := range runs {
 		if r.ID == rc.Run.ID || len(out) >= writtenTexts {
 			continue
@@ -140,8 +140,9 @@ func (e *Engine) written(ctx context.Context, rc *RunContext) []string {
 		}
 		for _, c := range cards {
 			body, _ := c.Data["body"].(string)
-			if body = strings.TrimSpace(body); body != "" && !slices.Contains(out, body) && len(out) < writtenTexts {
-				out = append(out, cutRunes(body, writtenChars))
+			topic, _ := c.Data["topic"].(string)
+			if body = strings.TrimSpace(body); body != "" && len(out) < writtenTexts {
+				out = append(out, Written{Text: cutRunes(body, writtenChars), Topic: strings.TrimSpace(topic)})
 			}
 		}
 	}

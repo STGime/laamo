@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/STGime/laamo/backend/internal/engine"
@@ -14,6 +15,8 @@ import (
 )
 
 const (
+	shownEarlier    = 6 // earlier texts the model sees
+	maxTopics       = 20
 	maxSubjectChars = 120
 	maxBodyChars    = 3000
 )
@@ -47,18 +50,31 @@ var Write = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, in
 			return nil, err
 		}
 		// Written from scratch, nothing changes between runs but the date:
-		// show what was written before, so this one is new.
-		var before []string
-		if len(in) == 0 && rc.Written != nil {
+		// show what was written before, so this one is new. With topics
+		// that take turns, the one that has waited longest is next.
+		topics := cleanTopics(cfg.Strings("topics"))
+		var before []engine.Written
+		if (len(in) == 0 || len(topics) > 0) && rc.Written != nil {
 			before = rc.Written(ctx)
 		}
-		d, err := draft(ctx, rc, resolved.String("what"), style, lang, sign, in, before)
+		what, topic := resolved.String("what"), nextTopic(topics, before)
+		if topic != "" {
+			what += "\nThis time it is about: " + topic
+		}
+		var earlier []string
+		for _, w := range before[:min(len(before), shownEarlier)] {
+			earlier = append(earlier, w.Text)
+		}
+		d, err := draft(ctx, rc, what, style, lang, sign, in, earlier)
 		if err != nil {
 			return nil, err
 		}
 		var c engine.Card
 		c.Kind = "draft"
 		setDraft(&c, d, sign)
+		if len(topics) > 0 {
+			c.Set("topic", topic, engine.TrustUser)
+		}
 		return []engine.Card{c}, nil
 	}
 
@@ -239,4 +255,30 @@ func sameText(a, b string) bool {
 	norm := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
 	a, b = norm(a), norm(b)
 	return a != "" && (a == b || strings.HasPrefix(b, a))
+}
+
+func cleanTopics(in []string) []string {
+	var out []string
+	for _, t := range in {
+		if t = cut(strings.TrimSpace(t), 200); t != "" && !slices.Contains(out, t) && len(out) < maxTopics {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// nextTopic takes turns: the first topic not written about yet, else the
+// one whose last text is the oldest. before is newest first.
+func nextTopic(topics []string, before []engine.Written) string {
+	best, bestAge := "", -1
+	for _, t := range topics {
+		age := slices.IndexFunc(before, func(w engine.Written) bool { return strings.EqualFold(w.Topic, t) })
+		if age < 0 {
+			return t
+		}
+		if age > bestAge {
+			best, bestAge = t, age
+		}
+	}
+	return best
 }

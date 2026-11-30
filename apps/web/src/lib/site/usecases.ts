@@ -410,7 +410,7 @@ export const USE_CASES: UseCase[] = [
 					'A helper that writes a post about your business every week, makes a picture for it and, after your OK, publishes it to your social accounts with Posta.',
 				problem:
 					'Posting regularly keeps your business visible, but finding a topic, writing the text and making a picture eats an evening every week.',
-				how: 'Every Monday morning the Social Poster writes a short post about the topic you gave it, with a new angle each time, and makes a picture for it. You check the post in your Feed and change what you like. After your OK, Posta publishes it to the social accounts you picked.',
+				how: 'Every Monday morning the Social Poster writes a short post and makes a picture for it. You check the post in your Feed and change what you like. After your OK, Posta publishes it to the social accounts you picked. Give it several topics and they take turns, one each week. It knows what it posted before and does not repeat itself.',
 				stack: [
 					{ group: 'when', text: 'Every Monday at 8:00' },
 					{ group: 'think', text: 'Write a post about my topic' },
@@ -427,7 +427,7 @@ export const USE_CASES: UseCase[] = [
 				},
 				questions: [
 					'What is your business about? (remembered)',
-					'What should the posts be about?',
+					'What should the posts be about? (several topics take turns)',
 					'Which social accounts?'
 				],
 				notes: [
@@ -443,7 +443,7 @@ export const USE_CASES: UseCase[] = [
 					'Ein Helfer, der jede Woche einen Beitrag über dein Geschäft schreibt, ein Bild dazu macht und ihn nach deinem OK mit Posta auf deinen Social-Media-Konten veröffentlicht.',
 				problem:
 					'Regelmäßig posten hält dein Geschäft sichtbar, aber Thema finden, Text schreiben und Bild machen kostet jede Woche einen Abend.',
-				how: 'Jeden Montagmorgen schreibt der Social-Poster einen kurzen Beitrag zu dem Thema, das du ihm gegeben hast, jedes Mal mit einem neuen Blickwinkel, und macht ein Bild dazu. Du prüfst den Beitrag in deinem Feed und änderst, was du willst. Nach deinem OK veröffentlicht Posta ihn auf den Konten, die du gewählt hast.',
+				how: 'Jeden Montagmorgen schreibt der Social-Poster einen kurzen Beitrag und macht ein Bild dazu. Du prüfst den Beitrag in deinem Feed und änderst, was du willst. Nach deinem OK veröffentlicht Posta ihn auf den Konten, die du gewählt hast. Gib ihm mehrere Themen, dann wechseln sie sich ab, jede Woche eins. Er weiß, was er schon gepostet hat, und wiederholt sich nicht.',
 				stack: [
 					{ group: 'when', text: 'Jeden Montag um 8:00' },
 					{ group: 'think', text: 'Einen Beitrag zu meinem Thema schreiben' },
@@ -460,7 +460,7 @@ export const USE_CASES: UseCase[] = [
 				},
 				questions: [
 					'Worum geht es in deinem Geschäft? (wird gemerkt)',
-					'Worum sollen die Beiträge gehen?',
+					'Worum sollen die Beiträge gehen? (mehrere Themen wechseln sich ab)',
 					'Welche Social-Media-Konten?'
 				],
 				notes: [

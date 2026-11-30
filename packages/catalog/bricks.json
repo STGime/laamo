@@ -514,6 +514,13 @@
         "en": "Why",
         "de": "Warum"
       }
+    },
+    {
+      "key": "topic",
+      "label": {
+        "en": "Topic",
+        "de": "Thema"
+      }
     }
   ],
   "fixes": {
@@ -2177,6 +2184,28 @@
           ]
         },
         {
+          "key": "topics",
+          "type": "tags",
+          "label": {
+            "en": "Topics that take turns",
+            "de": "Themen im Wechsel"
+          },
+          "help": {
+            "en": "With several topics, each run takes the one that has waited longest, so a weekly post is about something else every week.",
+            "de": "Bei mehreren Themen nimmt jeder Lauf das, das am längsten nicht dran war: So geht es im wöchentlichen Post jede Woche um etwas anderes."
+          },
+          "placeholder": {
+            "en": "our bread of the week",
+            "de": "unser Brot der Woche"
+          },
+          "show_if": {
+            "mode": [
+              "all"
+            ]
+          },
+          "advanced": true
+        },
+        {
           "key": "signature",
           "type": "toggle",
           "label": {
@@ -2191,6 +2220,19 @@
       "adds": [
         "subject",
         "body"
+      ],
+      "adds_if": [
+        {
+          "if": {
+            "mode": [
+              "all"
+            ],
+            "topics": "set"
+          },
+          "fields": [
+            "topic"
+          ]
+        }
       ]
     },
     {

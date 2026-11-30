@@ -180,7 +180,7 @@ func TestInstallAll(t *testing.T) {
 // goes into what to write, and anything but account ids is refused.
 func TestInstallSocialPoster(t *testing.T) {
 	ws := store.Workspace{ID: "w1", Locale: "en", Profile: map[string]any{"business": "Bakery Krause"}}
-	answers := map[string]string{"topic": "our bread of the week", "accounts": "11, 12"}
+	answers := map[string]string{"topic": "our bread of the week, the team; how we bake", "accounts": "11, 12"}
 	stack, _, err := shelf.Install(cat, tpl(t, "social-poster"), ws, answers, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -189,8 +189,9 @@ func TestInstallSocialPoster(t *testing.T) {
 	if ids, _ := last.Config["channels"].([]any); last.Type != "do.social" || len(ids) != 2 || ids[0] != "11" || ids[1] != "12" {
 		t.Fatalf("channels %+v", last.Config)
 	}
-	if what, _ := stack.Bricks[1].Config["what"].(string); !strings.Contains(what, "about: our bread of the week.") {
-		t.Fatalf("what %q", what)
+	// The topics take turns.
+	if topics, _ := stack.Bricks[1].Config["topics"].([]any); len(topics) != 3 || topics[0] != "our bread of the week" || topics[2] != "how we bake" {
+		t.Fatalf("topics %+v", stack.Bricks[1].Config)
 	}
 	// It asks before it posts.
 	if stack.Bricks[len(stack.Bricks)-2].Type != "ask.check" {

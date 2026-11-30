@@ -111,8 +111,8 @@ type RunContext struct {
 	Learned []store.PickExample
 	// Written gives what this brick wrote on the helper's earlier runs,
 	// newest first, so Write it doesn't say the same thing again. Nil when
-	// there's no history to ask (tests, runstack).
-	Written func(ctx context.Context) []string
+	// there's no history to ask (tests).
+	Written func(ctx context.Context) []Written
 	Log     *slog.Logger
 	Now     func() time.Time
 
@@ -125,6 +125,10 @@ type RunContext struct {
 	tokensIn  int
 	tokensOut int
 }
+
+// Written is a text a brick wrote on an earlier run, and the topic it took
+// (empty when the brick has no topics that take turns).
+type Written struct{ Text, Topic string }
 
 // Profile returns an About me fact ("city", "business", …).
 func (rc *RunContext) Profile(key string) (string, bool) {
