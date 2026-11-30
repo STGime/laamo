@@ -95,3 +95,55 @@ func cutRunes(s string, n int) string {
 	}
 	return string(r[:n])
 }
+
+// Earlier writings. A helper that writes from scratch on a schedule (a
+// weekly post) is given the same words every time, so it would write the
+// same post again. Write it is shown what it wrote before.
+const (
+	writtenRuns  = 12 // how far back to look
+	writtenTexts = 6  // how many earlier texts are shown
+	writtenChars = 700
+)
+
+// written loads what the current brick wrote on the helper's earlier runs,
+// newest first. It's a hint, so a failure gives nothing instead of an error.
+func (e *Engine) written(ctx context.Context, rc *RunContext) []string {
+	runs, err := e.Store.ListRuns(ctx, store.RunFilter{WorkspaceID: rc.Run.WorkspaceID, HelperID: rc.Helper.ID, Limit: writtenRuns + 1})
+	if err != nil {
+		rc.Log.Warn("couldn't load earlier runs", "err", err)
+		return nil
+	}
+	var out []string
+	for _, r := range runs {
+		if r.ID == rc.Run.ID || len(out) >= writtenTexts {
+			continue
+		}
+		steps, err := e.Store.ListSteps(ctx, r.ID)
+		if err != nil {
+			rc.Log.Warn("couldn't load an earlier run's steps", "err", err)
+			return out
+		}
+		// The last attempt of this brick that gave something.
+		var step *store.Step
+		for i := range steps {
+			if steps[i].BrickID == rc.BrickID && steps[i].BrickType == rc.Brick.ID && steps[i].CardsOut > 0 {
+				step = &steps[i]
+			}
+		}
+		if step == nil {
+			continue
+		}
+		cards, err := e.Store.ListCards(ctx, step.ID)
+		if err != nil {
+			rc.Log.Warn("couldn't load an earlier run's cards", "err", err)
+			return out
+		}
+		for _, c := range cards {
+			body, _ := c.Data["body"].(string)
+			if body = strings.TrimSpace(body); body != "" && !slices.Contains(out, body) && len(out) < writtenTexts {
+				out = append(out, cutRunes(body, writtenChars))
+			}
+		}
+	}
+	return out
+}

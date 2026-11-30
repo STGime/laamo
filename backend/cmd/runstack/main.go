@@ -70,6 +70,7 @@ type options struct {
 	decide  string
 	reply   string
 	test    bool
+	times   int
 	sets    setFlags
 	// workspace: write to this real workspace instead of memory.
 	workspace string
@@ -88,6 +89,7 @@ func main() {
 	flag.StringVar(&o.workspace, "workspace", "", "run in this Eurobase workspace (cards show up in the app)")
 	flag.StringVar(&o.reply, "reply", "", "the answer to Ask me something")
 	flag.BoolVar(&o.test, "test", false, "test mode")
+	flag.IntVar(&o.times, "times", 1, "run it this many times in a row, e.g. to see that a weekly post is a new one each time")
 	flag.Var(&o.sets, "set", "brick setting, e.g. b2.query=news (repeatable)")
 	flag.Usage = func() {
 		_, _ = fmt.Fprintln(os.Stderr, "usage: runstack [flags] stack-or-template.json")
@@ -249,6 +251,16 @@ func run(ctx context.Context, w io.Writer, path string, o options) error {
 		maps.Copy(data, map[string]any{"from": m.From, "from_name": m.FromName, "from_signed": "no", "subject": m.Subject,
 			"text": m.Text, "attachments": strings.Join(names, ", ")})
 	}
+	for range max(o.times, 1) {
+		if err := once(ctx, w, eng, st, cat, stack, h, ws, trigger, data, place, o); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func once(ctx context.Context, w io.Writer, eng *engine.Engine, st store.Store, cat *catalog.Catalog, stack catalog.Stack,
+	h store.Helper, ws store.Workspace, trigger string, data map[string]any, place store.Place, o options) error {
 	r, err := eng.StartRun(ctx, engine.StartRequest{HelperID: h.ID, TriggerType: trigger, TriggerData: data})
 	if err != nil {
 		return err

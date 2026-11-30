@@ -3,6 +3,8 @@ package engine_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/STGime/laamo/backend/internal/catalog"
@@ -206,4 +208,26 @@ func TestResultSavedButNothingToFlag(t *testing.T) {
 		}
 	}
 	t.Fatalf("no result card: %+v", e.feed(r.ID))
+}
+
+// Write it is shown what it wrote on the helper's earlier runs, newest
+// first, and not what the run itself is writing.
+func TestWrittenBefore(t *testing.T) {
+	e := newEnv(t, []sb{
+		{ID: "b1", Type: "when.tap"},
+		{ID: "b2", Type: "think.write", Config: cfg{"what": "a post about bread", "mode": "all"}},
+	})
+	var seen [][]string
+	e.eng.Bricks["think.write"] = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, _ []engine.Card, _ engine.Config) ([]engine.Card, error) {
+		seen = append(seen, rc.Written(ctx))
+		c := engine.Card{Kind: "draft"}
+		c.Set("body", fmt.Sprintf("post %d", len(seen)), engine.TrustExtracted)
+		return []engine.Card{c}, nil
+	})
+	for range 3 {
+		e.run(e.start("manual", false))
+	}
+	if len(seen[0]) != 0 || !slices.Equal(seen[1], []string{"post 1"}) || !slices.Equal(seen[2], []string{"post 2", "post 1"}) {
+		t.Fatalf("seen %v", seen)
+	}
 }

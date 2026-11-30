@@ -193,3 +193,32 @@ func TestExtractLenient(t *testing.T) {
 		t.Fatalf("prompt ids: %s", m.reqs[0].Messages[0].Content)
 	}
 }
+
+// A post written from scratch on a schedule is shown the earlier ones, and
+// the same text again is sent back.
+func TestWriteNotTheSameAgain(t *testing.T) {
+	old := "Ever thought about how much data leaves Europe daily? #DataSovereignty"
+	m := &model{f: func(_ string, _ []string, call int) string {
+		if call == 1 {
+			return fmt.Sprintf(`{"subject":"","body":%q}`, old)
+		}
+		return `{"subject":"","body":"Three things a European backend does for you."}`
+	}}
+	rc := runCtx(t, "think.write", m)
+	rc.Written = func(context.Context) []string { return []string{old + "\n\nBakery Krause"} }
+	out, err := think.Write.Run(context.Background(), rc, nil, engine.Config{"what": "a post about Laamo", "tone": 0.5, "mode": "all"})
+	if err != nil || out[0].Text("body") != "Three things a European backend does for you." || len(m.reqs) != 2 {
+		t.Fatalf("draft %v %+v, %d calls", err, out, len(m.reqs))
+	}
+	if r := m.reqs[0]; !strings.Contains(r.System, "clearly different") || !strings.Contains(r.Messages[0].Content, "<earlier>\n1. Ever thought") || r.Temperature == 0 {
+		t.Fatalf("request %+v", r)
+	}
+	// With cards to write from, the cards are what changes: no history.
+	m.reqs = nil
+	if _, err := think.Write.Run(context.Background(), rc, businesses()[:1], engine.Config{"what": "a note", "tone": 0.5, "mode": "all"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(m.reqs[0].Messages[0].Content, "<earlier>") {
+		t.Fatal("history shown with cards")
+	}
+}

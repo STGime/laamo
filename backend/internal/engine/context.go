@@ -109,6 +109,10 @@ type RunContext struct {
 	// cards, newest first (#76). Only set when a Keep the good ones brick
 	// comes before a Let me pick that learns.
 	Learned []store.PickExample
+	// Written gives what this brick wrote on the helper's earlier runs,
+	// newest first, so Write it doesn't say the same thing again. Nil when
+	// there's no history to ask (tests, runstack).
+	Written func(ctx context.Context) []string
 	Log     *slog.Logger
 	Now     func() time.Time
 
