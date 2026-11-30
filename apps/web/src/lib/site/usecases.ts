@@ -595,6 +595,71 @@ export const USE_CASES: UseCase[] = [
 			}
 		}
 	},
+	{
+		slug: 'mail-report-check',
+		avatar: '🛡️',
+		text: {
+			en: {
+				name: 'Mail Report Checker',
+				title: 'Your DMARC reports, read for you. You hear about it only when something failed.',
+				metaTitle: 'Read DMARC reports automatically · Laamo',
+				description:
+					'A helper that reads the DMARC reports mail providers send about your domain, saves each one to a list with its result and tells you only when emails failed the check.',
+				problem:
+					'Mail providers send you a report every day about the email sent in your name. They arrive as zipped XML files nobody opens, so a real problem with your email goes unnoticed for weeks.',
+				how: 'You forward the reports to the helper, by hand or with a forwarding rule. It opens the attached file, reads how many emails passed and failed SPF and DKIM and from which servers, and saves the result to a list: all good, a minor problem, or a problem. Only a failed report lands in your Feed, with a short summary of what went wrong.',
+				stack: [
+					{ group: 'when', text: 'When a report is emailed to this helper' },
+					{ group: 'think', text: 'Pull out the result, the sender and the numbers' },
+					{ group: 'do', text: 'Save it to the list “Mail reports”' },
+					{ group: 'think', text: 'Keep only reports with a problem' },
+					{ group: 'think', text: 'Sum up what failed' }
+				],
+				result: {
+					title: 'A problem in a mail report',
+					lines: [
+						'12 of 240 emails failed DKIM, all from one server of your newsletter tool',
+						'Saved to “Mail reports”. The reports that were all good are there too.'
+					]
+				},
+				questions: [],
+				notes: [
+					'It reads the report files as they come: .xml, .zip and .gz.',
+					'It tells you what failed and where. Fixing the DNS records of your domain stays with you.'
+				]
+			},
+			de: {
+				name: 'Mail-Report-Prüfer',
+				title:
+					'Deine DMARC-Reports, für dich gelesen. Du hörst nur davon, wenn etwas durchgefallen ist.',
+				metaTitle: 'DMARC-Reports automatisch lesen · Laamo',
+				description:
+					'Ein Helfer, der die DMARC-Reports liest, die Mail-Anbieter zu deiner Domain schicken, jeden mit Ergebnis in einer Liste speichert und sich nur meldet, wenn E-Mails durchgefallen sind.',
+				problem:
+					'Mail-Anbieter schicken dir jeden Tag einen Report über die E-Mails, die in deinem Namen verschickt wurden. Sie kommen als gezippte XML-Dateien, die niemand öffnet. So bleibt ein echtes Problem mit deinen E-Mails wochenlang unbemerkt.',
+				how: 'Du leitest die Reports an den Helfer weiter, von Hand oder mit einer Weiterleitungsregel. Er öffnet die angehängte Datei, liest, wie viele E-Mails SPF und DKIM bestanden haben und von welchen Servern sie kamen, und speichert das Ergebnis in einer Liste: alles gut, kleines Problem oder Problem. Nur ein durchgefallener Report landet in deinem Feed, mit einer kurzen Zusammenfassung, was schiefging.',
+				stack: [
+					{ group: 'when', text: 'Wenn ein Report an diesen Helfer gemailt wird' },
+					{ group: 'think', text: 'Ergebnis, Absender und Zahlen herausholen' },
+					{ group: 'do', text: 'In der Liste „Mail-Reports“ speichern' },
+					{ group: 'think', text: 'Nur Reports mit Problem behalten' },
+					{ group: 'think', text: 'Zusammenfassen, was durchgefallen ist' }
+				],
+				result: {
+					title: 'Ein Problem in einem Mail-Report',
+					lines: [
+						'12 von 240 E-Mails sind bei DKIM durchgefallen, alle von einem Server deines Newsletter-Tools',
+						'In „Mail-Reports“ gespeichert. Die Reports, bei denen alles gut war, stehen dort auch.'
+					]
+				},
+				questions: [],
+				notes: [
+					'Er liest die Report-Dateien so, wie sie kommen: .xml, .zip und .gz.',
+					'Er sagt dir, was durchgefallen ist und wo. Die DNS-Einträge deiner Domain zu ändern, bleibt bei dir.'
+				]
+			}
+		}
+	},
 	...TASK_USE_CASES
 ];
 
