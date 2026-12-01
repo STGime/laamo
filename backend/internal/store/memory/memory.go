@@ -26,7 +26,8 @@ type Store struct {
 	now        func() time.Time
 	workspaces map[string]store.Workspace
 	members    map[string]store.Member
-	brains     map[string]store.Brain // by workspace id
+	brains     map[string]store.Brain         // by workspace id
+	packs      map[string][]*store.CreditPack // by workspace id
 	triggers   map[string]store.Trigger
 	waitlist   map[string]store.WaitlistEntry
 	places     map[string]store.Place
@@ -200,7 +201,7 @@ func (s *Store) UpdateWorkspace(_ context.Context, id string, p store.WorkspaceP
 
 func newBrain(workspaceID, userID string, now time.Time) store.Brain {
 	return store.Brain{ID: store.NewID(), WorkspaceID: workspaceID, UserID: userID, Mode: "included", Status: "ok",
-		AllowanceCredits: 500, PeriodStart: monthStart(now), CreatedAt: now}
+		AllowanceCredits: 200, PeriodStart: monthStart(now), CreatedAt: now}
 }
 
 func monthStart(t time.Time) time.Time {
@@ -234,8 +235,8 @@ func (s *Store) GetBrain(_ context.Context, workspaceID string) (store.Brain, er
 	return b, nil
 }
 
-// AddBrainUsage follows migrations/0009 add_brain_usage.
-func (s *Store) AddBrainUsage(_ context.Context, workspaceID string, credits float64) (store.Brain, error) {
+// SpendCredits follows migrations/0022 spend_credits.
+func (s *Store) SpendCredits(_ context.Context, workspaceID string, credits float64) (store.Brain, error) {
 	if credits < 0 {
 		return store.Brain{}, fmt.Errorf("%w: credits must be zero or more", store.ErrInvalid)
 	}
@@ -245,16 +246,44 @@ func (s *Store) AddBrainUsage(_ context.Context, workspaceID string, credits flo
 	if !ok {
 		return store.Brain{}, store.ErrNotFound
 	}
-	if month := monthStart(s.now()); b.PeriodStart.Before(month) {
-		b.UsedCreditsThisPeriod, b.PeriodStart = 0, month
+	store.Spend(&b, s.packs[workspaceID], credits, s.now())
+	stored := b
+	stored.Warn = 0
+	s.brains[workspaceID] = stored
+	return b, nil
+}
+
+// AddCreditPack follows migrations/0022 add_credit_pack.
+func (s *Store) AddCreditPack(_ context.Context, workspaceID string, credits float64, months int, source, reference string) (store.Brain, error) {
+	if credits <= 0 || months < 1 || months > 60 {
+		return store.Brain{}, fmt.Errorf("%w: credits must be above zero and months between 1 and 60", store.ErrInvalid)
 	}
-	b.UsedCreditsThisPeriod += store.Num(credits)
-	switch {
-	case b.Mode == "included" && b.UsedCreditsThisPeriod >= b.AllowanceCredits:
-		b.Status = "allowance_used"
-	case b.Status == "allowance_used":
-		b.Status = "ok"
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, ok := s.brains[workspaceID]
+	if !ok {
+		return store.Brain{}, store.ErrNotFound
 	}
+	taken := false
+	for _, packs := range s.packs {
+		for _, p := range packs {
+			taken = taken || (reference != "" && p.Reference != nil && *p.Reference == reference)
+		}
+	}
+	if !taken {
+		now := s.now()
+		p := &store.CreditPack{ID: store.NewID(), WorkspaceID: workspaceID, UserID: b.UserID, Credits: store.Num(credits),
+			CreditsLeft: store.Num(credits), Source: cmp.Or(source, "purchase"), ExpiresAt: now.AddDate(0, months, 0), CreatedAt: now}
+		if reference != "" {
+			p.Reference = &reference
+		}
+		if s.packs == nil {
+			s.packs = map[string][]*store.CreditPack{}
+		}
+		s.packs[workspaceID] = append(s.packs[workspaceID], p)
+	}
+	b.BoughtCredits = store.BoughtLeft(s.packs[workspaceID], s.now())
+	b.Status = store.CreditState(b)
 	s.brains[workspaceID] = b
 	return b, nil
 }

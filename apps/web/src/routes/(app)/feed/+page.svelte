@@ -52,22 +52,32 @@
 			? Math.round((feed.brain.credits_left / feed.brain.allowance_credits) * 100)
 			: null
 	);
+
+	// The meter: the bar is the plan's credits, the number what you have in
+	// all (bought credits are extra and stay from period to period).
+	const creditsLeft = $derived(
+		feed.brain ? Math.floor(feed.brain.credits_left) + Math.floor(feed.brain.bought_credits) : 0
+	);
+	const creditsTitle = $derived.by(() => {
+		const b = feed.brain;
+		if (!b) return '';
+		if (b.state === 'overrun') return t('feed.creditsOverrun');
+		if (b.state === 'used_up') return t('feed.creditsUsedUp');
+		const plan = { left: Math.floor(b.credits_left), total: Math.round(b.allowance_credits) };
+		return b.bought_credits > 0
+			? t('feed.creditsTitleBought', { ...plan, bought: Math.floor(b.bought_credits) })
+			: t('feed.creditsTitle', plan);
+	});
 </script>
 
 <PageHeader title={t('feed.title')}>
 	{#snippet right()}
 		{#if feed.brain && pct !== null && feed.brain.mode === 'included'}
-			<span
-				class="brain"
-				title={t('feed.brainTitle', {
-					left: Math.floor(feed.brain.credits_left),
-					total: Math.round(feed.brain.allowance_credits)
-				})}
-			>
+			<span class="brain" title={creditsTitle}>
 				<span class="bar" aria-hidden="true"
 					><span style:width="{pct}%" class:low={pct < 15}></span></span
 				>
-				{t('feed.brain', { pct })}
+				{t('feed.credits', { n: creditsLeft })}
 			</span>
 		{/if}
 	{/snippet}

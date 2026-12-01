@@ -9,6 +9,7 @@
 
 	let templates = $state<Schemas['ShelfTemplate'][]>([]);
 	let failed = $state(false);
+	let noCredits = $state(false);
 
 	$effect(() => {
 		const ws = session.workspace;
@@ -28,12 +29,13 @@
 		const ws = session.workspace;
 		if (!ws) return;
 		building = true;
-		const { data } = await api.POST('/workspaces/{workspaceId}/helpers', {
+		const { data, error: err } = await api.POST('/workspaces/{workspaceId}/helpers', {
 			params: { path: { workspaceId: ws.id } },
 			body: { template: 'blank', answers: {} }
 		});
 		building = false;
 		if (data) goto(`/helpers/${data.helper.id}/edit`);
+		else if ((err as { code?: string } | undefined)?.code === 'no_credits') noCredits = true;
 		else failed = true;
 	}
 
@@ -64,6 +66,9 @@
 	</li>
 {/snippet}
 
+{#if noCredits}
+	<p class="note" role="alert">{t('tpl.noCredits')}</p>
+{/if}
 {#if failed}
 	<p class="note">{t('error.offline')}</p>
 {:else}

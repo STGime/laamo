@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -249,10 +250,9 @@ func (s *Server) ListFeed(ctx context.Context, req ListFeedRequestObject) (ListF
 		return nil, err
 	}
 	page.NeedsMe = len(open)
-	page.Brain = BrainMeter{Mode: Included, AllowanceCredits: 500, CreditsLeft: 500}
+	page.Brain = BrainMeter{Mode: Included, AllowanceCredits: 200, CreditsLeft: 200, State: Ok}
 	if b, err := s.store.GetBrain(ctx, m.WorkspaceID); err == nil {
-		page.Brain = BrainMeter{Mode: BrainMeterMode(b.Mode), AllowanceCredits: float32(b.AllowanceCredits),
-			CreditsLeft: float32(max(0, b.CreditsLeft(time.Now())))}
+		page.Brain = brainMeter(b, time.Now())
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return nil, err
 	}
@@ -300,4 +300,19 @@ func toMap(v any) (map[string]any, error) {
 	}
 	var m map[string]any
 	return m, json.Unmarshal(raw, &m)
+}
+
+// brainMeter is what the app shows of a workspace's credits, in whole
+// credits.
+func brainMeter(b store.Brain, now time.Time) BrainMeter {
+	m := BrainMeter{Mode: BrainMeterMode(b.Mode), AllowanceCredits: float32(b.AllowanceCredits),
+		CreditsLeft: float32(math.Floor(b.PlanLeft(now))), BoughtCredits: float32(math.Floor(float64(b.BoughtCredits))),
+		State: Ok}
+	switch {
+	case !b.CanRun(now):
+		m.State = UsedUp
+	case !b.CanAdd(now):
+		m.State = Overrun
+	}
+	return m
 }

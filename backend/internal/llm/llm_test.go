@@ -203,7 +203,7 @@ func TestAllowance(t *testing.T) {
 	s := &script{answers: []llm.Response{reply("hi")}}
 	b, st, m := brain(t, s)
 	ctx := context.Background()
-	if _, err := st.AddBrainUsage(ctx, m.ws, 500); err != nil {
+	if _, err := st.SpendCredits(ctx, m.ws, 500); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.Ask(ctx, m, llm.Request{}); !errors.Is(err, llm.ErrAllowance) {

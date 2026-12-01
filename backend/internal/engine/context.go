@@ -119,6 +119,9 @@ type RunContext struct {
 	Now     func() time.Time
 
 	usage store.UsageStore
+	// settles: the engine charges this run's credits itself, in whole
+	// credits for everything it used (llm.Settler).
+	settles bool
 
 	mu        sync.Mutex
 	values    map[string]string // run values: answer, trigger.subject, …
@@ -196,6 +199,10 @@ func (rc *RunContext) UseExternalEmail() error {
 	rc.extEmails++
 	return nil
 }
+
+// SettlesCredits tells the AI not to take credits call by call: the engine
+// charges the run (llm.Settler).
+func (rc *RunContext) SettlesCredits() bool { return rc.settles }
 
 // WorkspaceID is the run's workspace (llm.Meter).
 func (rc *RunContext) WorkspaceID() string { return rc.Run.WorkspaceID }
