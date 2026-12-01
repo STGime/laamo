@@ -3,6 +3,7 @@
 	import type { Schemas } from '#lib/api/client.ts';
 	import { i18n, t, type Key } from '#lib/i18n/index.svelte.ts';
 	import { mailto, safeURL } from '#lib/links.ts';
+	import { eventWhen } from '#lib/time.ts';
 	import { columnLabel, morePictures, osmSource, READING } from '#lib/lists.ts';
 	import MapThumb from './MapThumb.svelte';
 	import Picture from './Picture.svelte';
@@ -60,12 +61,27 @@
 	});
 	// Fields a person may change before something goes out.
 	const href = $derived(safeURL(text('url') || text('website')));
-	const editable = $derived([
-		...['email', 'subject', 'title', 'body', 'items'].filter((k) => text(k) !== ''),
-		...details
-	]);
+	// A calendar entry a helper proposes: its day, time and place can all be
+	// set right before it goes into the calendar, also the ones not found.
+	const event = $derived(card.kind === 'event');
+	const EVENT = ['title', 'date', 'time', 'end_time', 'place', 'summary'];
+	const editable = $derived(
+		event
+			? EVENT
+			: [
+					...['email', 'subject', 'title', 'body', 'items'].filter((k) => text(k) !== ''),
+					...details
+				]
+	);
+	const OWN_LABEL = ['email', 'subject', 'title', 'body'];
 	const label = (k: string) =>
-		RECEIPT.includes(k) || k === 'items' ? columnLabel(k, i18n.lang) : t(`field.${k}` as Key);
+		event && k === 'summary'
+			? t('field.note')
+			: OWN_LABEL.includes(k)
+				? t(`field.${k}` as Key)
+				: columnLabel(k, i18n.lang);
+	const hint = (k: string) =>
+		event && k === 'date' ? 'YYYY-MM-DD' : event && k.endsWith('time') ? 'HH:MM' : undefined;
 	const untrusted = (k: string) => card.trust[k] === 'untrusted';
 	// An email the helper received: who sent it, and whether Laamo could
 	// check the sender (anyone can write any From).
@@ -146,7 +162,14 @@
 						oninput={(e) => set(k, e.currentTarget.value)}></textarea>
 				{:else}
 					<input
-						type={k === 'email' ? 'email' : 'text'}
+						type={k === 'email'
+							? 'email'
+							: event && k === 'date'
+								? 'date'
+								: event && k.endsWith('time')
+									? 'time'
+									: 'text'}
+						placeholder={hint(k)}
 						value={value(k)}
 						oninput={(e) => set(k, e.currentTarget.value)}
 					/>
@@ -166,6 +189,12 @@
 					</div>
 				{/each}
 			</dl>
+		{/if}
+		{#if event}
+			<p class="when">
+				{eventWhen(value('date'), value('time'), value('end_time'), i18n.lang)}
+			</p>
+			{#if value('place')}<p class="where">{value('place')}</p>{/if}
 		{/if}
 		{#if sender}
 			<p class="host">
@@ -191,8 +220,12 @@
 		{/if}
 		{#if email}<p class="email">→ {edits?.email ?? email}</p>{/if}
 		{#if body && !offer}<p class="body">
-				{(edits?.body ?? body).slice(0, bodyMax)}{body.length > bodyMax ? '…' : ''}
+				{(edits?.body ?? (event ? edits?.summary : undefined) ?? body).slice(
+					0,
+					bodyMax
+				)}{body.length > bodyMax ? '…' : ''}
 			</p>{/if}
+		{#if event && text('for')}<p class="host">{text('for')}</p>{/if}
 		{#each reading as k (k)}
 			<div class="reading">
 				<strong>{columnLabel(k, i18n.lang)}</strong>
@@ -274,7 +307,8 @@
 	.body {
 		white-space: pre-line;
 	}
-	.email {
+	.email,
+	.when {
 		font-weight: 700;
 	}
 	.host {

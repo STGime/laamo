@@ -13,7 +13,7 @@
 	import { api } from '#lib/session.svelte.ts';
 	import { hostOf, safeURL } from '#lib/links.ts';
 	import { columnLabel } from '#lib/lists.ts';
-	import { ago, when } from '#lib/time.ts';
+	import { ago, eventWhen, when } from '#lib/time.ts';
 	import AddToList from './AddToList.svelte';
 	import Picture from './Picture.svelte';
 	import BottomSheet from './BottomSheet.svelte';
@@ -222,18 +222,24 @@
 	// All that follows is Save to a list: the card is an offer to keep
 	// them, and shows what the helper found out right away.
 	const offerList = $derived(typeof card.payload.list === 'string' ? card.payload.list : '');
+	// All that follows is Put in my calendar: the card offers calendar
+	// entries, each with its day.
+	const forCalendar = $derived(card.payload.calendar === true);
 	const checkTitle = $derived(
 		offerList
 			? t('feed.check.saveTitle', { n: count, name: offerList })
-			: drafts && !sends
-				? t('feed.check.draftsTitle', { n: count })
-				: sends
-					? t('feed.check.title', { n: count })
-					: t('feed.check.goOnTitle', { n: count })
+			: forCalendar
+				? t('feed.check.calTitle', { n: count })
+				: drafts && !sends
+					? t('feed.check.draftsTitle', { n: count })
+					: sends
+						? t('feed.check.title', { n: count })
+						: t('feed.check.goOnTitle', { n: count })
 	);
 	type Preview = {
 		title?: string;
 		to?: string;
+		when?: string;
 		subject?: string;
 		summary?: string;
 		details?: { key: string; value: string }[];
@@ -241,6 +247,11 @@
 	const checkPreview = $derived(
 		((card.payload.preview as Preview[] | undefined) ?? []).filter((p) => p.title)
 	);
+	// "2026-12-10 19:00" from the helper, said for people.
+	function previewWhen(w: string) {
+		const [date, time] = w.split(' ');
+		return eventWhen(date, time, '', i18n.lang);
+	}
 </script>
 
 {#snippet savedNote()}
@@ -319,6 +330,8 @@
 					{#each checkPreview as p, i (i)}
 						<li>
 							<strong>{p.title}</strong>
+							{#if p.when}<span>{previewWhen(p.when)}</span>{/if}
+							{#if forCalendar && p.summary}<span class="subject">{p.summary}</span>{/if}
 							{#if p.to}<span>→ {p.to}</span>{/if}
 							{#if p.subject && p.subject !== p.title}<span class="subject">{p.subject}</span>{/if}
 						</li>
@@ -348,7 +361,11 @@
 			{#if card.type === 'approval'}
 				<div class="actions three">
 					<button class="btn primary" disabled={busy} onclick={() => decide({ state: 'approved' })}
-						>{offerList ? t('feed.check.save') : t('feed.check.approveAll')}</button
+						>{offerList
+							? t('feed.check.save')
+							: forCalendar
+								? t('feed.check.calAdd')
+								: t('feed.check.approveAll')}</button
 					>
 					<button class="btn" disabled={busy} onclick={openPile}>{t('feed.check.look')}</button>
 					<button class="btn" disabled={busy} onclick={() => decide({ state: 'skipped' })}
@@ -483,7 +500,9 @@
 					? pile.every((c) => skip[c.id])
 						? t('feed.check.dontSave')
 						: t('feed.check.saveTo', { name: offerList })
-					: t('feed.check.done')}</button
+					: forCalendar && !pile.every((c) => skip[c.id])
+						? t('feed.check.calAdd')
+						: t('feed.check.done')}</button
 			>
 		{/snippet}
 	</BottomSheet>

@@ -418,9 +418,16 @@ func (e *Engine) describeCheck(ctx context.Context, r *store.Run, p map[string]a
 	}
 	sends := false
 	for _, sb := range rest {
-		if b, ok := e.Catalog.Brick(sb.Type); ok && b.Group == "do" && sb.Type != "do.list" {
+		// Save to a list and Put in my calendar reach nobody but the owner.
+		if b, ok := e.Catalog.Brick(sb.Type); ok && b.Group == "do" && sb.Type != "do.list" && sb.Type != "do.calendar" {
 			sends = true
 		}
+	}
+	// All that follows is the calendar: the card offers calendar entries,
+	// each with its day and time.
+	calendar := !sends && slices.ContainsFunc(rest, func(sb catalog.StackBrick) bool { return sb.Type == "do.calendar" })
+	if calendar {
+		p["calendar"] = true
 	}
 	// The details the helper pulled out, in the order it was told to.
 	var details []string
@@ -463,6 +470,14 @@ func (e *Engine) describeCheck(ctx context.Context, r *store.Run, p map[string]a
 			}
 			if len(found) > 0 {
 				item["details"] = found
+			}
+		}
+		if calendar {
+			if when := strings.TrimSpace(c.Text("date") + " " + c.Text("time")); when != "" {
+				item["when"] = cutRunes(when, 40)
+			}
+			if note := strings.TrimSpace(c.Text("summary")); note != "" {
+				item["summary"] = cutRunes(note, 300)
 			}
 		}
 		if to := c.Text("email"); to != "" {

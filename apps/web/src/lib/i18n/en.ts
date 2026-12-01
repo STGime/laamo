@@ -169,6 +169,9 @@ export const en = {
 	'feed.check.save': 'Save',
 	'feed.check.dontSave': 'Don’t save',
 	'feed.check.saveTo': 'Save to “{name}”',
+	'feed.check.calTitle': 'Put these {n} in your calendar?',
+	'feed.check.calTitle.one': 'Put this in your calendar?',
+	'feed.check.calAdd': 'Add to my calendar',
 	'feed.check.more': 'and {n} more',
 	'feed.check.more.one': 'and 1 more',
 	'feed.check.approveAll': 'Approve all',
@@ -201,6 +204,7 @@ export const en = {
 	'field.subject': 'Subject',
 	'field.title': 'Title',
 	'field.body': 'Text',
+	'field.note': 'Note',
 	'feed.loadFailed': 'Couldn’t load your Feed (error {status}). Try again in a moment.',
 	'site.title': 'Laamo: little helpers that do your busywork',
 	'site.description':
