@@ -172,6 +172,7 @@ export const de: Record<Key, string> = {
 	'feed.check.saveTitle.one': 'In „{name}“ aufheben?',
 	'feed.check.save': 'Speichern',
 	'feed.check.dontSave': 'Nicht speichern',
+	'feed.check.saveTo': 'In „{name}“ speichern',
 	'feed.check.more': 'und {n} weitere',
 	'feed.check.more.one': 'und 1 weitere',
 	'feed.check.approveAll': 'Alle freigeben',

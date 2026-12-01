@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -182,8 +183,7 @@ Use only what the card itself says. If a detail isn't in the card, use null: nev
 		for i := range real {
 			c := &real[i]
 			for _, f := range fields {
-				s, _ := byID[c.ID][f].(string)
-				if v, ok := checkDetail(f, strings.TrimSpace(s), *c); ok {
+				if v, ok := checkDetail(f, detailText(byID[c.ID][f]), *c); ok {
 					c.Set(f, v, engine.TrustExtracted)
 				}
 			}
@@ -202,6 +202,40 @@ Use only what the card itself says. If a detail isn't in the card, use null: nev
 	}
 	return in, nil
 })
+
+// detailText is a pulled-out value as text. The model is asked for a
+// string, but for a detail that lists things (a recipe's ingredients) it
+// often answers with a JSON list: that becomes one "- " line per entry, so
+// the list isn't lost. A number is written as it stands.
+func detailText(v any) string {
+	switch x := v.(type) {
+	case string:
+		return strings.TrimSpace(x)
+	case float64:
+		return strings.TrimSpace(fmt.Sprint(x))
+	case []any:
+		var lines []string
+		for _, e := range x {
+			if m, ok := e.(map[string]any); ok {
+				// {"amount": "2 cups", "name": "flour"}: the values in a line.
+				keys := slices.Sorted(maps.Keys(m))
+				var parts []string
+				for _, k := range keys {
+					if t := detailText(m[k]); t != "" && !strings.Contains(t, "\n") {
+						parts = append(parts, t)
+					}
+				}
+				e = strings.Join(parts, " ")
+			}
+			t := strings.TrimSpace(strings.TrimLeft(detailText(e), "-•* "))
+			if t != "" && !strings.Contains(t, "\n") {
+				lines = append(lines, "- "+t)
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
+	return ""
+}
 
 // checkDetail cleans a pulled-out value, or drops it (false) when it's
 // empty, malformed or, for contact details, not in the card.

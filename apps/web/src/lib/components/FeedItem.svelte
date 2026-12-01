@@ -479,7 +479,11 @@
 		</ul>
 		{#snippet footer()}
 			<button class="btn primary wide" disabled={busy} onclick={sendChoices}
-				>{t('feed.check.done')}</button
+				>{offerList
+					? pile.every((c) => skip[c.id])
+						? t('feed.check.dontSave')
+						: t('feed.check.saveTo', { name: offerList })
+					: t('feed.check.done')}</button
 			>
 		{/snippet}
 	</BottomSheet>

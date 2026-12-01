@@ -45,7 +45,9 @@
 	const bodyMax = $derived(text('summary') ? 2000 : 320);
 	// What a helper read out of an email or a letter: what to do, the
 	// dates, the amounts.
-	const reading = $derived(READING.filter((k) => k !== 'summary' && text(k) !== ''));
+	// Also the things to get (a recipe's ingredients), which go onto a
+	// checklist one by one.
+	const reading = $derived([...READING, 'items'].filter((k) => k !== 'summary' && text(k) !== ''));
 	const host = $derived.by(() => {
 		const u = text('url') || text('website');
 		try {
@@ -59,11 +61,11 @@
 	// Fields a person may change before something goes out.
 	const href = $derived(safeURL(text('url') || text('website')));
 	const editable = $derived([
-		...['email', 'subject', 'title', 'body'].filter((k) => text(k) !== ''),
+		...['email', 'subject', 'title', 'body', 'items'].filter((k) => text(k) !== ''),
 		...details
 	]);
 	const label = (k: string) =>
-		RECEIPT.includes(k) ? columnLabel(k, i18n.lang) : t(`field.${k}` as Key);
+		RECEIPT.includes(k) || k === 'items' ? columnLabel(k, i18n.lang) : t(`field.${k}` as Key);
 	const untrusted = (k: string) => card.trust[k] === 'untrusted';
 	// An email the helper received: who sent it, and whether Laamo could
 	// check the sender (anyone can write any From).
@@ -137,9 +139,11 @@
 		{#each editable as k (k)}
 			<label>
 				<span>{label(k)}</span>
-				{#if k === 'body'}
-					<textarea rows="5" value={value(k)} oninput={(e) => set(k, e.currentTarget.value)}
-					></textarea>
+				{#if k === 'body' || k === 'items'}
+					<textarea
+						rows={k === 'items' ? 8 : 5}
+						value={value(k)}
+						oninput={(e) => set(k, e.currentTarget.value)}></textarea>
 				{:else}
 					<input
 						type={k === 'email' ? 'email' : 'text'}
@@ -192,7 +196,7 @@
 		{#each reading as k (k)}
 			<div class="reading">
 				<strong>{columnLabel(k, i18n.lang)}</strong>
-				<p>{text(k)}</p>
+				<p>{value(k)}</p>
 			</div>
 		{/each}
 		{#if host}
