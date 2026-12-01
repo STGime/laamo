@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import type { Schemas } from '#lib/api/client.ts';
 	import BottomSheet from '#lib/components/BottomSheet.svelte';
+	import Checklist from '#lib/components/Checklist.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import {
@@ -55,6 +56,21 @@
 	});
 
 	const list = $derived(detail?.list);
+	const checklist = $derived(list?.kind === 'checklist');
+	// The checklist changes its rows itself; keep the counts in step.
+	let items = $state<Schemas['ListRow'][]>([]);
+	$effect(() => {
+		if (detail) items = detail.rows;
+	});
+	function counted(total: number, open: number) {
+		if (!detail) return;
+		detail = {
+			...detail,
+			rows: items,
+			matching: total,
+			list: { ...detail.list, rows: total, open }
+		};
+	}
 	const columns = $derived(
 		(detail?.columns ?? []).map((c) => c.key).filter((k) => columnLabel(k, i18n.lang))
 	);
@@ -168,7 +184,9 @@
 	<p class="note">{t('lists.missing')} <a href="/lists">{t('lists.title')} →</a></p>
 {:else if list}
 	<PageHeader title={list.name}>
-		{#snippet right()}{t('lists.rows', { n: list.rows })}{/snippet}
+		{#snippet right()}{checklist
+				? t('check.todo', { n: list.open ?? 0 })
+				: t('lists.rows', { n: list.rows })}{/snippet}
 	</PageHeader>
 
 	{#if renaming}
@@ -178,106 +196,112 @@
 		</form>
 	{/if}
 
-	<div class="tools">
-		<input
-			type="search"
-			bind:value={q}
-			placeholder={t('lists.search')}
-			aria-label={t('lists.search')}
-		/>
-		<select bind:value={sort} aria-label={t('lists.sort')}>
-			<option value="created_at:desc">{t('lists.newest')}</option>
-			<option value="created_at:asc">{t('lists.oldest')}</option>
-			{#each columns as c (c)}
-				<option value="{c}:asc">{t('lists.byColumn', { column: columnLabel(c, i18n.lang) })}</option
-				>
-			{/each}
-		</select>
-	</div>
+	{#if checklist}
+		<Checklist listId={id} bind:rows={items} onchange={counted} />
+	{:else}
+		<div class="tools">
+			<input
+				type="search"
+				bind:value={q}
+				placeholder={t('lists.search')}
+				aria-label={t('lists.search')}
+			/>
+			<select bind:value={sort} aria-label={t('lists.sort')}>
+				<option value="created_at:desc">{t('lists.newest')}</option>
+				<option value="created_at:asc">{t('lists.oldest')}</option>
+				{#each columns as c (c)}
+					<option value="{c}:asc"
+						>{t('lists.byColumn', { column: columnLabel(c, i18n.lang) })}</option
+					>
+				{/each}
+			</select>
+		</div>
 
-	{#if detail?.rows.length}
-		<ul class="rows">
-			{#each detail.rows as r (r.id)}
-				{@const heading = rowHeading(r.data)}
-				{@const picture = rowPicture(r.data)}
-				{@const mark = resultMark(r.data.result)}
-				<li>
-					<div class="cells">
-						<!-- The result first: it is what the row is for. -->
-						{#if mark}
-							<p class="result {mark}">
-								<span class="dot" aria-hidden="true"></span>{cellText(r.data.result)}
-							</p>
-						{/if}
-						{#if heading}<strong>{heading}</strong>{/if}
-						<dl>
-							{#each columns as c (c)}
-								{#if c === 'image' || c === 'image_alt' || c === 'more_images'}
-									<!-- shown as the picture below -->
-								{:else if (c === 'result' && mark) || longCell(c, r.data[c])}
-									<!-- shown above, or to open below -->
-								{:else if r.data[c] != null && r.data[c] !== '' && r.data[c] !== heading}
-									{@const href = cellHref(c, r.data[c])}
-									<dt>{columnLabel(c, i18n.lang)}</dt>
-									<dd>
-										{#if href}<a {href} target="_blank" rel="noopener noreferrer"
-												>{cellText(r.data[c])}</a
-											>{:else}{cellText(r.data[c])}{/if}
-									</dd>
-								{/if}
+		{#if detail?.rows.length}
+			<ul class="rows">
+				{#each detail.rows as r (r.id)}
+					{@const heading = rowHeading(r.data)}
+					{@const picture = rowPicture(r.data)}
+					{@const mark = resultMark(r.data.result)}
+					<li>
+						<div class="cells">
+							<!-- The result first: it is what the row is for. -->
+							{#if mark}
+								<p class="result {mark}">
+									<span class="dot" aria-hidden="true"></span>{cellText(r.data.result)}
+								</p>
+							{/if}
+							{#if heading}<strong>{heading}</strong>{/if}
+							<dl>
+								{#each columns as c (c)}
+									{#if c === 'image' || c === 'image_alt' || c === 'more_images'}
+										<!-- shown as the picture below -->
+									{:else if (c === 'result' && mark) || longCell(c, r.data[c])}
+										<!-- shown above, or to open below -->
+									{:else if r.data[c] != null && r.data[c] !== '' && r.data[c] !== heading}
+										{@const href = cellHref(c, r.data[c])}
+										<dt>{columnLabel(c, i18n.lang)}</dt>
+										<dd>
+											{#if href}<a {href} target="_blank" rel="noopener noreferrer"
+													>{cellText(r.data[c])}</a
+												>{:else}{cellText(r.data[c])}{/if}
+										</dd>
+									{/if}
+								{/each}
+							</dl>
+							{#each columns.filter((c) => longCell(c, r.data[c]) && r.data[c] !== heading) as c (c)}
+								<!-- An email's text and the like: there to look up, closed until asked for. -->
+								<details class="long">
+									<summary
+										>{c === 'text' && r.data.from
+											? t('lists.showEmail')
+											: t('lists.show', { column: columnLabel(c, i18n.lang) })}</summary
+									>
+									<p>{cellText(r.data[c])}</p>
+								</details>
 							{/each}
-						</dl>
-						{#each columns.filter((c) => longCell(c, r.data[c]) && r.data[c] !== heading) as c (c)}
-							<!-- An email's text and the like: there to look up, closed until asked for. -->
-							<details class="long">
-								<summary
-									>{c === 'text' && r.data.from
-										? t('lists.showEmail')
-										: t('lists.show', { column: columnLabel(c, i18n.lang) })}</summary
+							{#if picture}
+								<!-- Loaded only when opened: a long list has many pictures. -->
+								<details
+									class="picture"
+									ontoggle={(e) => (opened = { ...opened, [r.id]: e.currentTarget.open })}
 								>
-								<p>{cellText(r.data[c])}</p>
-							</details>
-						{/each}
-						{#if picture}
-							<!-- Loaded only when opened: a long list has many pictures. -->
-							<details
-								class="picture"
-								ontoggle={(e) => (opened = { ...opened, [r.id]: e.currentTarget.open })}
+									<summary>{t('lists.showPicture')}</summary>
+									{#if opened[r.id]}
+										<Picture
+											path={picture}
+											alt={typeof r.data.image_alt === 'string' ? r.data.image_alt : ''}
+										/>
+										{#each morePictures(r.data) as more (more)}<Picture path={more} />{/each}
+									{/if}
+								</details>
+							{/if}
+							<span class="when">{t('lists.saved', { when: ago(r.created_at) })}</span>
+						</div>
+						{#if confirmRow === r.id}
+							<span class="sure">
+								<button class="btn" onclick={() => (confirmRow = null)}>{t('helper.cancel')}</button
+								>
+								<button class="btn danger-solid" onclick={() => removeRow(r.id)}
+									>{t('lists.deleteRow')}</button
+								>
+							</span>
+						{:else}
+							<button
+								class="remove"
+								aria-label={t('lists.deleteRow')}
+								onclick={() => (confirmRow = r.id)}>✕</button
 							>
-								<summary>{t('lists.showPicture')}</summary>
-								{#if opened[r.id]}
-									<Picture
-										path={picture}
-										alt={typeof r.data.image_alt === 'string' ? r.data.image_alt : ''}
-									/>
-									{#each morePictures(r.data) as more (more)}<Picture path={more} />{/each}
-								{/if}
-							</details>
 						{/if}
-						<span class="when">{t('lists.saved', { when: ago(r.created_at) })}</span>
-					</div>
-					{#if confirmRow === r.id}
-						<span class="sure">
-							<button class="btn" onclick={() => (confirmRow = null)}>{t('helper.cancel')}</button>
-							<button class="btn danger-solid" onclick={() => removeRow(r.id)}
-								>{t('lists.deleteRow')}</button
-							>
-						</span>
-					{:else}
-						<button
-							class="remove"
-							aria-label={t('lists.deleteRow')}
-							onclick={() => (confirmRow = r.id)}>✕</button
-						>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-		{#if detail.matching > detail.rows.length}
-			<p class="note">{t('lists.more', { shown: detail.rows.length, n: detail.matching })}</p>
+					</li>
+				{/each}
+			</ul>
+			{#if detail.matching > detail.rows.length}
+				<p class="note">{t('lists.more', { shown: detail.rows.length, n: detail.matching })}</p>
+			{/if}
+		{:else if detail}
+			<p class="note">{q.trim() ? t('lists.noMatch') : t('lists.emptyList')}</p>
 		{/if}
-	{:else if detail}
-		<p class="note">{q.trim() ? t('lists.noMatch') : t('lists.emptyList')}</p>
 	{/if}
 
 	{#if detail?.rows.some((r) => osmSource(r.data.url))}

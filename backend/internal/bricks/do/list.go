@@ -52,6 +52,11 @@ func (l List) Run(ctx context.Context, rc *engine.RunContext, in []engine.Card, 
 	if err != nil {
 		return nil, err
 	}
+	// A checklist is made of items: every line of a card's Items becomes
+	// one to tick off. "One row per item" does the same for a table.
+	if list.Kind == store.ListChecklist || cfg.Bool("items") {
+		return l.saveItems(ctx, rc, in, list, cfg.Bool("only_new"))
+	}
 	count, err := l.Store.CountListRows(ctx, list.ID)
 	if err != nil {
 		return nil, err
@@ -127,6 +132,57 @@ func (l List) Run(ctx context.Context, rc *engine.RunContext, in []engine.Card, 
 		return out, nil
 	}
 	return in, nil
+}
+
+// saveItems puts every card's items on the list, one row each. An item
+// that is on the list already and not ticked isn't added again.
+func (l List) saveItems(ctx context.Context, rc *engine.RunContext, in []engine.Card, list store.List, onlyNew bool) ([]engine.Card, error) {
+	open, count, err := OpenItems(ctx, l.Store, list.ID)
+	if err != nil {
+		return nil, err
+	}
+	limit := MaxListRows
+	if list.Kind == store.ListChecklist {
+		limit = MaxChecklistItems
+	}
+	added := 0
+	var saved []map[string]any
+	out := in[:0:0]
+	for i := range in {
+		c := &in[i]
+		// The same card in the same run gets the same row ids, so a retried
+		// job doesn't add its items twice.
+		rows := ItemRows(list, c.Fields, c.Source, rc.Run.ID+"/"+rc.BrickID+"/"+c.ID, &rc.Run.ID, open)
+		fresh := false
+		for _, row := range rows {
+			fresh = true
+			if rc.TestMode { // a test run saves nothing
+				continue
+			}
+			if count >= limit {
+				return nil, queue.Permanent(fmt.Errorf("the list “%s” is full (%d rows); remove some or use another list", list.Name, limit))
+			}
+			if err := l.Store.AddListRow(ctx, &row); errors.Is(err, store.ErrConflict) {
+				continue // an earlier try of this job saved it
+			} else if err != nil {
+				return nil, err
+			}
+			count++
+			added++
+			saved = append(saved, row.Data)
+			if c.Text("list_row_id") == "" {
+				c.Set("list_row_id", row.ID, engine.TrustUser)
+			}
+		}
+		if fresh || !onlyNew {
+			out = append(out, *c)
+		}
+	}
+	if err := AddColumns(ctx, l.Store, list, saved...); err != nil {
+		return nil, err
+	}
+	rc.Log.Info("saved items to list", "list", list.ID, "added", added)
+	return out, nil
 }
 
 // known finds the row a card already has: this run's own (a retry: own),

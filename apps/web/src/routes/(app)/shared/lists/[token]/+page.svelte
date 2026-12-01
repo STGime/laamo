@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { api, type Schemas } from '#lib/api/client.ts';
+	import Checklist from '#lib/components/Checklist.svelte';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { cellHref, cellText, columnLabel, osmSource, rowHeading } from '#lib/lists.ts';
 
@@ -33,27 +34,31 @@
 	{:else if list}
 		<h1>{list.name}</h1>
 		<p class="hint">{t('lists.sharedBy')}</p>
-		<ul>
-			{#each list.rows as r (r.id)}
-				{@const heading = rowHeading(r.data)}
-				<li>
-					{#if heading}<strong>{heading}</strong>{/if}
-					<dl>
-						{#each columns as c (c)}
-							{#if r.data[c] != null && r.data[c] !== '' && r.data[c] !== heading}
-								{@const href = cellHref(c, r.data[c])}
-								<dt>{columnLabel(c, i18n.lang)}</dt>
-								<dd>
-									{#if href}<a {href} target="_blank" rel="noopener noreferrer nofollow"
-											>{cellText(r.data[c])}</a
-										>{:else}{cellText(r.data[c])}{/if}
-								</dd>
-							{/if}
-						{/each}
-					</dl>
-				</li>
-			{/each}
-		</ul>
+		{#if list.kind === 'checklist'}
+			<div class="check"><Checklist rows={list.rows} readonly /></div>
+		{:else}
+			<ul>
+				{#each list.rows as r (r.id)}
+					{@const heading = rowHeading(r.data)}
+					<li>
+						{#if heading}<strong>{heading}</strong>{/if}
+						<dl>
+							{#each columns as c (c)}
+								{#if r.data[c] != null && r.data[c] !== '' && r.data[c] !== heading}
+									{@const href = cellHref(c, r.data[c])}
+									<dt>{columnLabel(c, i18n.lang)}</dt>
+									<dd>
+										{#if href}<a {href} target="_blank" rel="noopener noreferrer nofollow"
+												>{cellText(r.data[c])}</a
+											>{:else}{cellText(r.data[c])}{/if}
+									</dd>
+								{/if}
+							{/each}
+						</dl>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		{#if list.rows.some((r) => osmSource(r.data.url))}
 			<p class="hint">
 				{t('osm.creditRows')}
@@ -71,6 +76,10 @@
 	}
 	h1 {
 		margin: 0;
+	}
+	/* The checklist brings its own side padding. */
+	.check {
+		margin: var(--space-4) calc(var(--gutter) * -1) 0;
 	}
 	.hint {
 		color: var(--muted);

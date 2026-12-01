@@ -143,6 +143,8 @@ type ListStore interface {
 	// used yet, oldest first (rows this run took already come back first),
 	// and with mark records them as used by the run.
 	TakeListRows(ctx context.Context, listID, helperID, runID string, limit int, mark bool) ([]ListRow, error)
+	// UpdateListRow changes a row's data or ticks it (checklists).
+	UpdateListRow(ctx context.Context, id string, p ListRowPatch) (ListRow, error)
 	DeleteListRow(ctx context.Context, id string) error
 	// EmptyList deletes all rows of a list (and what helpers read of them);
 	// the list stays.

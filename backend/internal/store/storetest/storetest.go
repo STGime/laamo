@@ -425,6 +425,27 @@ func testLists(t *testing.T, newStore New) {
 	rows, err = s.ListRows(ctx, l.ID, 2)
 	must(t, err)
 	eq(t, "rows limit", len(rows), 2)
+
+	// A checklist: items that are ticked and unticked.
+	cl := store.List{WorkspaceID: fx.WorkspaceID, UserID: fx.UserID, Name: "Shopping", Kind: store.ListChecklist}
+	must(t, s.CreateList(ctx, &cl))
+	gotList, err := s.GetList(ctx, cl.ID)
+	must(t, err)
+	eq(t, "kind", gotList.Kind, store.ListChecklist)
+	item := store.ListRow{WorkspaceID: fx.WorkspaceID, UserID: fx.UserID, ListID: cl.ID, Data: map[string]any{"title": "Milk"}}
+	must(t, s.AddListRow(ctx, &item))
+	at := time.Now().UTC().Truncate(time.Second)
+	done, err := s.UpdateListRow(ctx, item.ID, store.ListRowPatch{DoneAt: store.Set(at)})
+	must(t, err)
+	if done.DoneAt == nil || !done.DoneAt.Equal(at) || done.Data["title"] != "Milk" {
+		t.Fatalf("ticked: %+v", done)
+	}
+	undone, err := s.UpdateListRow(ctx, item.ID, store.ListRowPatch{DoneAt: store.Null[time.Time](), Data: &map[string]any{"title": "Oat milk"}})
+	must(t, err)
+	if undone.DoneAt != nil || undone.Data["title"] != "Oat milk" {
+		t.Fatalf("unticked: %+v", undone)
+	}
+	isErr(t, "no such row", get(s.UpdateListRow(ctx, store.NewID(), store.ListRowPatch{})), store.ErrNotFound)
 }
 
 func testUsage(t *testing.T, newStore New) {

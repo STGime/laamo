@@ -802,6 +802,21 @@ func (s *Store) EmptyList(_ context.Context, listID string) error {
 	return nil
 }
 
+func (s *Store) UpdateListRow(_ context.Context, id string, p store.ListRowPatch) (store.ListRow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.listRows[id]
+	if !ok {
+		return store.ListRow{}, store.ErrNotFound
+	}
+	r, err := store.ApplyPatch(r, p)
+	if err != nil {
+		return r, err
+	}
+	s.listRows[id] = clone(r)
+	return r, nil
+}
+
 func (s *Store) DeleteListRow(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
