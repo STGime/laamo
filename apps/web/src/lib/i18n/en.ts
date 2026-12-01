@@ -126,6 +126,8 @@ export const en = {
 	'feed.brainTitle': '{left} of {total} brain credits left this month',
 	'feed.more': 'Show older',
 	'feed.dismiss': 'Hide',
+	'feed.hidden': 'Hidden',
+	'feed.undo': 'Undo',
 	'feed.openHelper': 'Open helper',
 	'feed.showAll': 'Show all {n}',
 	'feed.saved': 'Saved to “{name}”.',
