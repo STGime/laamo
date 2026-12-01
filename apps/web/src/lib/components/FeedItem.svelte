@@ -134,7 +134,7 @@
 	// ✕ doesn't remove the card at once: it shrinks to a line with Undo, so
 	// you see what went and a second tap can't land on the card below. The
 	// card is hidden for good after a few seconds, or when you leave the Feed.
-	const HIDE_AFTER = 5000;
+	const HIDE_AFTER = 2500;
 	const calm =
 		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let hiding = $state(false);
