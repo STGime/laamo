@@ -4,6 +4,8 @@
   Check first also swipes: right approves all, left skips all.
 -->
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { slide } from 'svelte/transition';
 	import HelperIcon from '#lib/components/HelperIcon.svelte';
 	import type { Schemas } from '#lib/api/client.ts';
 	import { feed, type FeedCard } from '#lib/feed.svelte.ts';
@@ -129,6 +131,38 @@
 		if (data) feed.update(data);
 	}
 
+	// ✕ doesn't remove the card at once: it shrinks to a line with Undo, so
+	// you see what went and a second tap can't land on the card below. The
+	// card is hidden for good after a few seconds, or when you leave the Feed.
+	const HIDE_AFTER = 5000;
+	const calm =
+		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+	let hiding = $state(false);
+	let closing = $state(false);
+	let hideTimer: ReturnType<typeof setTimeout> | undefined;
+	let sent = false;
+
+	function hide() {
+		hiding = true;
+		hideTimer = setTimeout(() => {
+			closing = true;
+			hideTimer = setTimeout(hideNow, calm ? 0 : 220);
+		}, HIDE_AFTER);
+	}
+	function undo() {
+		clearTimeout(hideTimer);
+		hiding = closing = false;
+	}
+	function hideNow() {
+		if (sent) return;
+		sent = true;
+		clearTimeout(hideTimer);
+		void dismiss();
+	}
+	onDestroy(() => {
+		if (hiding) hideNow();
+	});
+
 	function sendChoices() {
 		const skipped = pile.filter((c) => skip[c.id]).map((c) => c.id);
 		const changed = Object.fromEntries(
@@ -218,179 +252,192 @@
 	{/if}
 {/snippet}
 
-<article
-	class="item {group}"
-	class:open={isOpen && asks}
-	style:transform={dx ? `translateX(${dx}px)` : undefined}
-	onpointerdown={down}
-	onpointermove={move}
-	onpointerup={up}
-	onpointercancel={() => ((dragging = false), (dx = 0))}
->
-	<p class="meta">
-		<span class="avatar" aria-hidden="true"
-			><HelperIcon avatar={card.helper?.avatar} size={20} /></span
-		>
-		<span class="who">{card.helper?.name ?? 'Laamo'}</span>
-		<span>· {ago(card.created_at)}</span>
-		{#if card.payload.test}<span class="tag">{t('feed.test')}</span>{/if}
-		{#if !isOpen || !asks}
-			<button class="hide" type="button" aria-label={t('feed.dismiss')} onclick={dismiss}>
-				<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
-					><path
-						d="M6 6l12 12M18 6L6 18"
-						stroke="currentColor"
-						stroke-width="2.5"
-						stroke-linecap="round"
-					/></svg
-				>
-			</button>
-		{/if}
-	</p>
+{#if hiding}
+	<div class="gone" class:closing role="status" in:slide={{ duration: calm ? 0 : 200 }}>
+		<div class="gone-in">
+			<p>
+				<span class="gone-what">{t('feed.hidden')}: {card.title}</span>
+				<button class="gone-undo" type="button" onclick={undo}>{t('feed.undo')}</button>
+			</p>
+			<span class="gone-bar" aria-hidden="true" style:animation-duration="{HIDE_AFTER}ms"></span>
+		</div>
+	</div>
+{:else}
+	<article
+		class="item {group}"
+		class:open={isOpen && asks}
+		out:slide={{ duration: calm ? 0 : 200 }}
+		style:transform={dx ? `translateX(${dx}px)` : undefined}
+		onpointerdown={down}
+		onpointermove={move}
+		onpointerup={up}
+		onpointercancel={() => ((dragging = false), (dx = 0))}
+	>
+		<p class="meta">
+			<span class="avatar" aria-hidden="true"
+				><HelperIcon avatar={card.helper?.avatar} size={20} /></span
+			>
+			<span class="who">{card.helper?.name ?? 'Laamo'}</span>
+			<span>· {ago(card.created_at)}</span>
+			{#if card.payload.test}<span class="tag">{t('feed.test')}</span>{/if}
+			{#if !isOpen || !asks}
+				<button class="hide" type="button" aria-label={t('feed.dismiss')} onclick={hide}>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+						><path
+							d="M6 6l12 12M18 6L6 18"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+						/></svg
+					>
+				</button>
+			{/if}
+		</p>
 
-	{#if card.type === 'approval' && isOpen && offerList && checkPreview.length}
-		<!-- An offer to keep what the helper read: all of it is right here. -->
-		{#each checkPreview as p, i (i)}
-			<div class="found">
-				<h3 class="display">{p.title}</h3>
-				{#if p.summary}<p class="body lines">{p.summary}</p>{/if}
-				{#each p.details ?? [] as d (d.key)}
-					<h4>{columnLabel(d.key, i18n.lang) || d.key}</h4>
-					<p class="lines">{d.value}</p>
-				{/each}
-			</div>
-		{/each}
-		{#if count > checkPreview.length}
-			<p class="note">{t('feed.check.more', { n: count - checkPreview.length })}</p>
-		{/if}
-		<p class="ask">{checkTitle}</p>
-	{:else if card.type === 'approval'}
-		<h3 class="display">
-			{isOpen ? checkTitle : card.title}
-		</h3>
-		{#if isOpen && checkPreview.length}
-			<ul class="preview">
-				{#each checkPreview as p, i (i)}
-					<li>
-						<strong>{p.title}</strong>
-						{#if p.to}<span>→ {p.to}</span>{/if}
-						{#if p.subject && p.subject !== p.title}<span class="subject">{p.subject}</span>{/if}
-					</li>
-				{/each}
-				{#if count > checkPreview.length}
-					<li class="more">{t('feed.check.more', { n: count - checkPreview.length })}</li>
-				{/if}
-			</ul>
-		{/if}
-		{#if isOpen && drafts && !sends}<p class="note">{t('feed.check.draftsHint')}</p>{/if}
-	{:else if card.type === 'pick'}
-		<h3 class="display">{t('feed.pick.title')}</h3>
-	{:else}
-		<h3 class="display">{card.type === 'question' ? (card.body ?? card.title) : card.title}</h3>
-	{/if}
-	{#if card.type === 'result' && typeof card.payload.image === 'string'}
-		<Picture path={card.payload.image} alt={card.body ?? ''} />
-	{/if}
-	{#if card.body && card.type !== 'question' && card.type !== 'approval' && card.type !== 'pick'}
-		<p class="body">{card.body}</p>
-	{/if}
-
-	{#if isOpen && asks}
-		{#if card.expires_at}<p class="due">
-				{t('feed.expires', { when: when(card.expires_at, i18n.lang) })}
-			</p>{/if}
-		{#if card.type === 'approval'}
-			<div class="actions three">
-				<button class="btn primary" disabled={busy} onclick={() => decide({ state: 'approved' })}
-					>{offerList ? t('feed.check.save') : t('feed.check.approveAll')}</button
-				>
-				<button class="btn" disabled={busy} onclick={openPile}>{t('feed.check.look')}</button>
-				<button class="btn" disabled={busy} onclick={() => decide({ state: 'skipped' })}
-					>{offerList ? t('feed.check.dontSave') : t('feed.check.skipAll')}</button
-				>
-			</div>
-		{:else if card.type === 'pick'}
-			<div class="actions">
-				<button class="btn primary wide" disabled={busy} onclick={openPile}
-					>{t('feed.pick.swipe', { n: Number(card.payload.cards ?? 0) })} →</button
-				>
-			</div>
-		{:else if card.type === 'question'}
-			{@const answers = (card.payload.answers as string[] | undefined) ?? []}
-			{#if answers.length}
-				<div class="answers">
-					{#each answers as a (a)}
-						<button
-							class="btn"
-							disabled={busy}
-							onclick={() => decide({ state: 'answered', answer: a })}>{a}</button
-						>
+		{#if card.type === 'approval' && isOpen && offerList && checkPreview.length}
+			<!-- An offer to keep what the helper read: all of it is right here. -->
+			{#each checkPreview as p, i (i)}
+				<div class="found">
+					<h3 class="display">{p.title}</h3>
+					{#if p.summary}<p class="body lines">{p.summary}</p>{/if}
+					{#each p.details ?? [] as d (d.key)}
+						<h4>{columnLabel(d.key, i18n.lang) || d.key}</h4>
+						<p class="lines">{d.value}</p>
 					{/each}
 				</div>
-			{/if}
-			{#if card.payload.free_text !== false}
-				<form
-					class="free"
-					onsubmit={(e) => {
-						e.preventDefault();
-						if (answer.trim()) decide({ state: 'answered', answer: answer.trim() });
-					}}
-				>
-					<input
-						bind:value={answer}
-						placeholder={t('feed.question.placeholder')}
-						aria-label={t('feed.question.placeholder')}
-					/>
-					<button class="btn primary" disabled={busy || !answer.trim()}
-						>{t('feed.question.send')}</button
-					>
-				</form>
-			{/if}
-		{/if}
-	{:else if asks}
-		<p class="done">{t(stateKey)}</p>
-	{:else if card.type === 'result' && links.length}
-		<ul class="links" aria-label={t('feed.sources')}>
-			{#each links as l (l.url)}
-				<li>
-					<a href={l.url} target="_blank" rel="noopener noreferrer nofollow">
-						<span class="ltitle">{l.title || hostOf(l.url)}</span>
-						<span class="lhost">{hostOf(l.url)} ↗</span>
-					</a>
-					{#if !savedTo}<button
-							class="pick-link"
-							aria-pressed={chosenLinks.includes(l.url)}
-							aria-label={t('lists.choose')}
-							onclick={() => toggleLink(l.url)}>{chosenLinks.includes(l.url) ? '✓' : '+'}</button
-						>{/if}
-				</li>
 			{/each}
-		</ul>
-		{#if !savedTo}<AddToList
-				feedCardId={card.id}
-				links={{ chosen: chosenLinks, all: links.map((l) => l.url) }}
-				quiet
-				ondone={() => (chosenLinks = [])}
-			/>{/if}
-	{/if}
-	{#if card.type === 'result' && savedTo}
-		<p class="saved">{@render savedNote()}</p>
-	{/if}
-	{#if card.type === 'result' && count > 1}
-		<button class="link" type="button" onclick={openPile}
-			>{t('feed.showAll', { n: count })} →</button
-		>
-	{/if}
-	{#if canAllow}
-		<button class="btn" type="button" disabled={busy} onclick={allowSender}
-			>{t('feed.allowSender')}</button
-		>
-	{/if}
-	{#if card.type === 'problem' && card.helper_id}
-		<a class="link" href="/helpers/{card.helper_id}">{t('feed.openHelper')} →</a>
-	{/if}
-	{#if failed}<p class="failed" role="alert">{t('feed.failed')}</p>{/if}
-</article>
+			{#if count > checkPreview.length}
+				<p class="note">{t('feed.check.more', { n: count - checkPreview.length })}</p>
+			{/if}
+			<p class="ask">{checkTitle}</p>
+		{:else if card.type === 'approval'}
+			<h3 class="display">
+				{isOpen ? checkTitle : card.title}
+			</h3>
+			{#if isOpen && checkPreview.length}
+				<ul class="preview">
+					{#each checkPreview as p, i (i)}
+						<li>
+							<strong>{p.title}</strong>
+							{#if p.to}<span>→ {p.to}</span>{/if}
+							{#if p.subject && p.subject !== p.title}<span class="subject">{p.subject}</span>{/if}
+						</li>
+					{/each}
+					{#if count > checkPreview.length}
+						<li class="more">{t('feed.check.more', { n: count - checkPreview.length })}</li>
+					{/if}
+				</ul>
+			{/if}
+			{#if isOpen && drafts && !sends}<p class="note">{t('feed.check.draftsHint')}</p>{/if}
+		{:else if card.type === 'pick'}
+			<h3 class="display">{t('feed.pick.title')}</h3>
+		{:else}
+			<h3 class="display">{card.type === 'question' ? (card.body ?? card.title) : card.title}</h3>
+		{/if}
+		{#if card.type === 'result' && typeof card.payload.image === 'string'}
+			<Picture path={card.payload.image} alt={card.body ?? ''} />
+		{/if}
+		{#if card.body && card.type !== 'question' && card.type !== 'approval' && card.type !== 'pick'}
+			<p class="body">{card.body}</p>
+		{/if}
+
+		{#if isOpen && asks}
+			{#if card.expires_at}<p class="due">
+					{t('feed.expires', { when: when(card.expires_at, i18n.lang) })}
+				</p>{/if}
+			{#if card.type === 'approval'}
+				<div class="actions three">
+					<button class="btn primary" disabled={busy} onclick={() => decide({ state: 'approved' })}
+						>{offerList ? t('feed.check.save') : t('feed.check.approveAll')}</button
+					>
+					<button class="btn" disabled={busy} onclick={openPile}>{t('feed.check.look')}</button>
+					<button class="btn" disabled={busy} onclick={() => decide({ state: 'skipped' })}
+						>{offerList ? t('feed.check.dontSave') : t('feed.check.skipAll')}</button
+					>
+				</div>
+			{:else if card.type === 'pick'}
+				<div class="actions">
+					<button class="btn primary wide" disabled={busy} onclick={openPile}
+						>{t('feed.pick.swipe', { n: Number(card.payload.cards ?? 0) })} →</button
+					>
+				</div>
+			{:else if card.type === 'question'}
+				{@const answers = (card.payload.answers as string[] | undefined) ?? []}
+				{#if answers.length}
+					<div class="answers">
+						{#each answers as a (a)}
+							<button
+								class="btn"
+								disabled={busy}
+								onclick={() => decide({ state: 'answered', answer: a })}>{a}</button
+							>
+						{/each}
+					</div>
+				{/if}
+				{#if card.payload.free_text !== false}
+					<form
+						class="free"
+						onsubmit={(e) => {
+							e.preventDefault();
+							if (answer.trim()) decide({ state: 'answered', answer: answer.trim() });
+						}}
+					>
+						<input
+							bind:value={answer}
+							placeholder={t('feed.question.placeholder')}
+							aria-label={t('feed.question.placeholder')}
+						/>
+						<button class="btn primary" disabled={busy || !answer.trim()}
+							>{t('feed.question.send')}</button
+						>
+					</form>
+				{/if}
+			{/if}
+		{:else if asks}
+			<p class="done">{t(stateKey)}</p>
+		{:else if card.type === 'result' && links.length}
+			<ul class="links" aria-label={t('feed.sources')}>
+				{#each links as l (l.url)}
+					<li>
+						<a href={l.url} target="_blank" rel="noopener noreferrer nofollow">
+							<span class="ltitle">{l.title || hostOf(l.url)}</span>
+							<span class="lhost">{hostOf(l.url)} ↗</span>
+						</a>
+						{#if !savedTo}<button
+								class="pick-link"
+								aria-pressed={chosenLinks.includes(l.url)}
+								aria-label={t('lists.choose')}
+								onclick={() => toggleLink(l.url)}>{chosenLinks.includes(l.url) ? '✓' : '+'}</button
+							>{/if}
+					</li>
+				{/each}
+			</ul>
+			{#if !savedTo}<AddToList
+					feedCardId={card.id}
+					links={{ chosen: chosenLinks, all: links.map((l) => l.url) }}
+					quiet
+					ondone={() => (chosenLinks = [])}
+				/>{/if}
+		{/if}
+		{#if card.type === 'result' && savedTo}
+			<p class="saved">{@render savedNote()}</p>
+		{/if}
+		{#if card.type === 'result' && count > 1}
+			<button class="link" type="button" onclick={openPile}
+				>{t('feed.showAll', { n: count })} →</button
+			>
+		{/if}
+		{#if canAllow}
+			<button class="btn" type="button" disabled={busy} onclick={allowSender}
+				>{t('feed.allowSender')}</button
+			>
+		{/if}
+		{#if card.type === 'problem' && card.helper_id}
+			<a class="link" href="/helpers/{card.helper_id}">{t('feed.openHelper')} →</a>
+		{/if}
+		{#if failed}<p class="failed" role="alert">{t('feed.failed')}</p>{/if}
+	</article>
+{/if}
 
 {#if card.type === 'pick'}
 	<BottomSheet bind:open={sheet} title={t('feed.pick.title')}>
@@ -465,6 +512,75 @@
 {/if}
 
 <style>
+	/* A hidden card's line: what went, Undo on the left (the ✕ was on the
+	   right, so a second tap there hits nothing). */
+	.gone {
+		display: grid;
+		grid-template-rows: 1fr;
+		background: var(--gray-50);
+		border-bottom: var(--border);
+		transition: grid-template-rows 200ms ease;
+	}
+	.gone.closing {
+		grid-template-rows: 0fr;
+		border-bottom-width: 0;
+	}
+	.gone-in {
+		overflow: hidden;
+		min-height: 0;
+		position: relative;
+	}
+	.gone p {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin: 0;
+		padding: var(--space-2) var(--gutter);
+		min-height: var(--tap-min);
+		color: var(--muted);
+	}
+	.gone-what {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.gone-undo {
+		flex: none;
+		min-height: var(--tap-min);
+		padding: 0 var(--space-2);
+		border: 0;
+		background: none;
+		font: inherit;
+		font-weight: 700;
+		color: var(--ink);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.gone-bar {
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		height: 2px;
+		width: 100%;
+		background: var(--muted);
+		transform-origin: left;
+		animation: gone-run linear forwards;
+	}
+	@keyframes gone-run {
+		to {
+			transform: scaleX(0);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.gone {
+			transition: none;
+		}
+		.gone-bar {
+			animation: none;
+			display: none;
+		}
+	}
 	.pick-link {
 		flex: none;
 		width: var(--tap-min);
