@@ -14,12 +14,12 @@ DECLARE ws jsonb; wid uuid; b jsonb;
 BEGIN
   ws := create_workspace('bbbbbbbb-0000-0000-0000-000000000002', 'Brain test');
   wid := (ws->>'id')::uuid;
-  ASSERT (SELECT allowance_credits FROM brains WHERE workspace_id = wid) = 500, 'new brains get 500 credits';
+  ASSERT (SELECT allowance_credits FROM brains WHERE workspace_id = wid) = 200, 'new brains get 200 credits';
 
   b := add_brain_usage(wid, 120.5);
   ASSERT (b->>'used_credits_this_period')::numeric = 120.5 AND b->>'status' = 'ok', 'first usage: ' || b::text;
-  b := add_brain_usage(wid, 400);
-  ASSERT (b->>'used_credits_this_period')::numeric = 520.5 AND b->>'status' = 'allowance_used', 'over allowance: ' || b::text;
+  b := add_brain_usage(wid, 100);
+  ASSERT (b->>'used_credits_this_period')::numeric = 220.5 AND b->>'status' = 'allowance_used', 'over allowance: ' || b::text;
 
   -- A new month starts a new period.
   UPDATE brains SET period_start = date_trunc('month', now()) - interval '1 month' WHERE workspace_id = wid;

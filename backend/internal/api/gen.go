@@ -39,6 +39,27 @@ func (e BrainMeterMode) Valid() bool {
 	}
 }
 
+// Defines values for BrainMeterState.
+const (
+	Ok      BrainMeterState = "ok"
+	Overrun BrainMeterState = "overrun"
+	UsedUp  BrainMeterState = "used_up"
+)
+
+// Valid indicates whether the value is a known member of the BrainMeterState enum.
+func (e BrainMeterState) Valid() bool {
+	switch e {
+	case Ok:
+		return true
+	case Overrun:
+		return true
+	case UsedUp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BrickPreviewGroup.
 const (
 	Ask   BrickPreviewGroup = "ask"
@@ -115,6 +136,7 @@ const (
 	ErrorCodeConflict           ErrorCode = "conflict"
 	ErrorCodeForbidden          ErrorCode = "forbidden"
 	ErrorCodeInternal           ErrorCode = "internal"
+	ErrorCodeNoCredits          ErrorCode = "no_credits"
 	ErrorCodeNotFound           ErrorCode = "not_found"
 	ErrorCodeNotInvited         ErrorCode = "not_invited"
 	ErrorCodePostaAccountExists ErrorCode = "posta_account_exists"
@@ -145,6 +167,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeForbidden:
 		return true
 	case ErrorCodeInternal:
+		return true
+	case ErrorCodeNoCredits:
 		return true
 	case ErrorCodeNotFound:
 		return true
@@ -833,14 +857,29 @@ type AddListRows struct {
 
 // BrainMeter defines model for BrainMeter.
 type BrainMeter struct {
-	// AllowanceCredits Included credits per month
-	AllowanceCredits float32        `json:"allowance_credits"`
-	CreditsLeft      float32        `json:"credits_left"`
-	Mode             BrainMeterMode `json:"mode"`
+	// AllowanceCredits The plan's credits per period
+	AllowanceCredits float32 `json:"allowance_credits"`
+
+	// BoughtCredits Credits bought once; they stay until used or expired
+	BoughtCredits float32 `json:"bought_credits"`
+
+	// CreditsLeft Plan credits left this period (bought credits are extra)
+	CreditsLeft float32        `json:"credits_left"`
+	Mode        BrainMeterMode `json:"mode"`
+
+	// State ok: there are credits. overrun: the plan credits are used up, helpers
+	// keep running for a while, no new helper can be added. used_up: helpers
+	// that need credits stop.
+	State BrainMeterState `json:"state"`
 }
 
 // BrainMeterMode defines model for BrainMeter.Mode.
 type BrainMeterMode string
+
+// BrainMeterState ok: there are credits. overrun: the plan credits are used up, helpers
+// keep running for a while, no new helper can be added. used_up: helpers
+// that need credits stop.
+type BrainMeterState string
 
 // BrickPreview defines model for BrickPreview.
 type BrickPreview struct {
@@ -9041,6 +9080,8 @@ type CreateHelperResponse struct {
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
+	// JSON402 the response for an HTTP 402 `application/json` response
+	JSON402 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
 }
@@ -9058,6 +9099,11 @@ func (r CreateHelperResponse) GetJSON400() *BadRequest {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CreateHelperResponse) GetJSON401() *Unauthorized {
 	return r.JSON401
+}
+
+// GetJSON402 returns the response for an HTTP 402 `application/json` response
+func (r CreateHelperResponse) GetJSON402() *Error {
+	return r.JSON402
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -12587,6 +12633,13 @@ func ParseCreateHelperResponse(rsp *http.Response) (*CreateHelperResponse, error
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 402:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON402 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
@@ -17305,6 +17358,20 @@ func (response CreateHelper401JSONResponse) VisitCreateHelperResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHelper402JSONResponse Error
+
+func (response CreateHelper402JSONResponse) VisitCreateHelperResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(402)
 	_, err := buf.WriteTo(w)
 	return err
 }

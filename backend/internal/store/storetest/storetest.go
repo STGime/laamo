@@ -542,28 +542,59 @@ func testBrains(t *testing.T, newStore New) {
 
 	b, err := s.GetBrain(ctx, w.ID)
 	must(t, err)
+	// The store may run on a set clock: ask about its own period.
+	at := b.PeriodStart.Add(time.Hour)
 	eq(t, "mode", b.Mode, "included")
-	eq(t, "allowance", b.AllowanceCredits, store.Num(500))
-	eq(t, "credits left", b.CreditsLeft(time.Now()), 500.0)
+	eq(t, "allowance", b.AllowanceCredits, store.Num(200))
+	eq(t, "credits left", b.CreditsLeft(at), 200.0)
 
-	b, err = s.AddBrainUsage(ctx, w.ID, 120.5)
+	b, err = s.SpendCredits(ctx, w.ID, 150)
 	must(t, err)
-	eq(t, "used", b.UsedCreditsThisPeriod, store.Num(120.5))
+	eq(t, "used", b.UsedCreditsThisPeriod, store.Num(150))
 	eq(t, "status", b.Status, "ok")
-	b, err = s.AddBrainUsage(ctx, w.ID, 400)
+	eq(t, "no warning yet", b.Warn, 0)
+	b, err = s.SpendCredits(ctx, w.ID, 20)
+	must(t, err)
+	eq(t, "warns at 80 percent", b.Warn, 80)
+	b, err = s.SpendCredits(ctx, w.ID, 35)
 	must(t, err)
 	eq(t, "allowance used", b.Status, "allowance_used")
-	if left := b.CreditsLeft(time.Now()); left > -20 || left < -21 {
-		t.Fatalf("credits left: %v", left)
-	}
+	eq(t, "warns at 100 percent", b.Warn, 100)
+	eq(t, "nothing left", b.CreditsLeft(at), 0.0)
+	eq(t, "free can't run on", b.CanRun(at), false)
+
+	// Bought credits lift the stop and are spent after the plan's.
+	b, err = s.AddCreditPack(ctx, w.ID, 100, 12, "purchase", "tr_1")
+	must(t, err)
+	eq(t, "bought", b.BoughtCredits, store.Num(100))
+	eq(t, "status with a pack", b.Status, "ok")
+	b, err = s.AddCreditPack(ctx, w.ID, 100, 12, "purchase", "tr_1")
+	must(t, err)
+	eq(t, "the same payment adds nothing", b.BoughtCredits, store.Num(100))
+	b, err = s.SpendCredits(ctx, w.ID, 40)
+	must(t, err)
+	eq(t, "bought after spending", b.BoughtCredits, store.Num(60))
+	eq(t, "plan count stays", b.UsedCreditsThisPeriod, store.Num(205))
+	eq(t, "can add with bought credits", b.CanAdd(at), true)
+	got, err := s.GetBrain(ctx, w.ID)
+	must(t, err)
+	eq(t, "bought is stored", got.BoughtCredits, store.Num(60))
 
 	isErr(t, "no brain", get(s.GetBrain(ctx, store.NewID())), store.ErrNotFound)
-	isErr(t, "usage without brain", get(s.AddBrainUsage(ctx, store.NewID(), 1)), store.ErrNotFound)
-	isErr(t, "negative credits", get(s.AddBrainUsage(ctx, w.ID, -1)), store.ErrInvalid)
+	isErr(t, "usage without brain", get(s.SpendCredits(ctx, store.NewID(), 1)), store.ErrNotFound)
+	isErr(t, "negative credits", get(s.SpendCredits(ctx, w.ID, -1)), store.ErrInvalid)
+	isErr(t, "empty pack", get(s.AddCreditPack(ctx, w.ID, 0, 12, "gift", "")), store.ErrInvalid)
 
 	// A brain from last month has its full allowance this month.
-	last := store.Brain{AllowanceCredits: 500, UsedCreditsThisPeriod: 499, PeriodStart: time.Now().AddDate(0, -1, 0)}
+	last := store.Brain{Mode: "included", AllowanceCredits: 500, UsedCreditsThisPeriod: 499, PeriodStart: time.Now().AddDate(0, -1, 0)}
 	eq(t, "new month", last.CreditsLeft(time.Now()), 500.0)
+
+	// Pro runs over its plan credits, but can't add a helper there.
+	pro := store.Brain{Mode: "included", AllowanceCredits: 1500, OverrunCredits: 300, UsedCreditsThisPeriod: 1600, PeriodStart: time.Now()}
+	eq(t, "overrun runs", pro.CanRun(time.Now()), true)
+	eq(t, "overrun can't add", pro.CanAdd(time.Now()), false)
+	pro.UsedCreditsThisPeriod = 1800
+	eq(t, "past the overrun", pro.CanRun(time.Now()), false)
 }
 
 func testTriggers(t *testing.T, newStore New) {

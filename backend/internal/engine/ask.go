@@ -324,7 +324,7 @@ func (e *Engine) pause(ctx context.Context, rc *RunContext, r *store.Run, steps 
 		return err
 	}
 	_, err := e.Store.UpdateRun(ctx, r.ID, store.RunPatch{Status: new(store.RunWaiting), NextBrickIndex: &i,
-		WaitingOnCardID: store.Set(step.ID), CostEUR: new(store.Num(rc.Cost()))})
+		WaitingOnCardID: store.Set(step.ID), CostEUR: new(store.Num(rc.Cost())), Credits: e.charge(ctx, rc)})
 	if err != nil {
 		return err
 	}

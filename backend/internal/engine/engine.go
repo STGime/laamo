@@ -219,6 +219,7 @@ func (e *Engine) Execute(ctx context.Context, runID string) error {
 		Run: r, Helper: h, Workspace: ws, TestMode: r.TestMode,
 		Limits: limitsFor(stack), Blobs: e.Blobs, Brain: e.Brain, Log: e.log().With("run", r.ID), Now: e.now,
 		usage: e.Store, costEUR: float64(r.CostEUR), tokensIn: r.TokensIn, tokensOut: r.TokensOut,
+		settles: true,
 	}
 	rc.Written = func(ctx context.Context) []Written { return e.written(ctx, rc) }
 	if learnsFrom(e.Catalog, stack) {
@@ -254,6 +255,15 @@ func (e *Engine) Execute(ctx context.Context, runID string) error {
 			return err
 		}
 		rc.Run = r
+	}
+
+	// Out of credits (and past the overrun, on a plan that has one): a run
+	// that would spend any doesn't start. One that costs nothing still runs.
+	if r.NextBrickIndex == 0 && e.spends(stack) {
+		if b, err := e.Store.GetBrain(ctx, r.WorkspaceID); err == nil && !b.CanRun(e.now()) {
+			e.finish(ctx, &r, rc, outcome{status: store.RunStopped, err: llm.ErrAllowance, problem: noCredits(ws.Locale == "de")})
+			return nil
+		}
 	}
 
 	rc.lastBrick = len(stack.Bricks) - 1
@@ -334,7 +344,7 @@ func (e *Engine) Execute(ctx context.Context, runID string) error {
 		next := i + 1
 		tokIn, tokOut := rc.Tokens()
 		r, err = e.Store.UpdateRun(ctx, r.ID, store.RunPatch{NextBrickIndex: &next, CostEUR: new(store.Num(rc.Cost())),
-			TokensIn: &tokIn, TokensOut: &tokOut})
+			TokensIn: &tokIn, TokensOut: &tokOut, Credits: e.charge(ctx, rc)})
 		if err != nil {
 			return err
 		}
@@ -405,11 +415,8 @@ func (e *Engine) runStep(ctx context.Context, rc *RunContext, r *store.Run, step
 		title := b.Title.In(rc.Workspace.Locale)
 		switch {
 		case errors.Is(err, llm.ErrAllowance):
-			msg := "Your brain allowance for this month is used up. Upgrade your plan, wait until next month, or use your own AI."
-			if rc.Workspace.Locale == "de" {
-				msg = "Dein Brain-Kontingent für diesen Monat ist aufgebraucht. Wechsle den Tarif, warte bis nächsten Monat oder nutze deine eigene KI."
-			}
-			return nil, &stepError{final: true, err: err, outcome: outcome{status: store.RunStopped, err: err, problem: msg}}
+			return nil, &stepError{final: true, err: err, outcome: outcome{status: store.RunStopped, err: err,
+				problem: noCredits(rc.Workspace.Locale == "de")}}
 		case errors.Is(err, ErrLimit):
 			return nil, &stepError{final: true, err: err, outcome: outcome{status: store.RunStopped, err: err,
 				problem: pick(rc.Workspace.Locale == "de",
@@ -680,6 +687,7 @@ func (e *Engine) finish(ctx context.Context, r *store.Run, rc *RunContext, o out
 	}
 	if rc != nil {
 		patch.CostEUR = new(store.Num(rc.Cost()))
+		patch.Credits = e.charge(ctx, rc)
 	}
 	if updated, err := e.Store.UpdateRun(ctx, r.ID, patch); err != nil {
 		e.log().Error("finish run", "run", r.ID, "err", err)

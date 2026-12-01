@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -143,10 +144,12 @@ type Run struct {
 	StartedAt       *time.Time     `json:"started_at,omitempty"`
 	FinishedAt      *time.Time     `json:"finished_at,omitempty"`
 	CostEUR         Num            `json:"cost_eur,omitzero"`
-	TokensIn        int            `json:"tokens_in,omitzero"`
-	TokensOut       int            `json:"tokens_out,omitzero"`
-	Error           *string        `json:"error,omitempty"`
-	CreatedAt       time.Time      `json:"created_at,omitzero"`
+	// Credits: whole credits the run has been charged so far.
+	Credits   int       `json:"credits,omitzero"`
+	TokensIn  int       `json:"tokens_in,omitzero"`
+	TokensOut int       `json:"tokens_out,omitzero"`
+	Error     *string   `json:"error,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitzero"`
 }
 
 type RunPatch struct {
@@ -156,6 +159,7 @@ type RunPatch struct {
 	StartedAt       *time.Time        `json:"started_at,omitempty"`
 	FinishedAt      *time.Time        `json:"finished_at,omitempty"`
 	CostEUR         *Num              `json:"cost_eur,omitempty"`
+	Credits         *int              `json:"credits,omitempty"`
 	TokensIn        *int              `json:"tokens_in,omitempty"`
 	TokensOut       *int              `json:"tokens_out,omitempty"`
 	Error           *Nullable[string] `json:"error,omitempty"`
@@ -322,26 +326,149 @@ type PlacePatch struct {
 // Brain is a workspace's AI: the included model with a monthly allowance,
 // or (post-MVP) the user's own key.
 type Brain struct {
-	ID                    string    `json:"id"`
-	WorkspaceID           string    `json:"workspace_id"`
-	UserID                string    `json:"user_id"`
-	Mode                  string    `json:"mode"`   // included, byok
-	Status                string    `json:"status"` // ok, invalid, over_budget, allowance_used
-	AllowanceCredits      Num       `json:"allowance_credits"`
-	UsedCreditsThisPeriod Num       `json:"used_credits_this_period"`
-	PeriodStart           time.Time `json:"period_start"`
-	CreatedAt             time.Time `json:"created_at,omitzero"`
+	ID          string `json:"id"`
+	WorkspaceID string `json:"workspace_id"`
+	UserID      string `json:"user_id"`
+	Mode        string `json:"mode"`   // included, byok
+	Status      string `json:"status"` // ok, invalid, over_budget, overrun, allowance_used
+	// AllowanceCredits: the plan's credits per period. They are reset when
+	// a new period starts.
+	AllowanceCredits      Num `json:"allowance_credits"`
+	UsedCreditsThisPeriod Num `json:"used_credits_this_period"`
+	// OverrunCredits: how far past the plan credits helpers may keep
+	// running (Pro). No new helper can be added in the overrun.
+	OverrunCredits Num `json:"overrun_credits"`
+	// BoughtCredits: what is left of the packs bought once. They stay from
+	// period to period until used or expired.
+	BoughtCredits Num `json:"bought_credits"`
+	// Warned: the highest "running low" notice sent this period (0, 80, 100).
+	Warned int `json:"warned"`
+	// Warn is set on the result of SpendCredits only: 80 or 100 the first
+	// time this period that so much of the plan credits is used.
+	Warn        int       `json:"warn,omitzero"`
+	PeriodStart time.Time `json:"period_start"`
+	CreatedAt   time.Time `json:"created_at,omitzero"`
 }
 
-// CreditsLeft is what's left of the included allowance this month (a new
-// month counts as a fresh allowance even before the first usage resets it).
-func (b Brain) CreditsLeft(now time.Time) float64 {
-	used := float64(b.UsedCreditsThisPeriod)
-	month := time.Date(now.UTC().Year(), now.UTC().Month(), 1, 0, 0, 0, 0, time.UTC)
-	if b.PeriodStart.Before(month) {
-		used = 0
+// used is what counts against the plan credits now (a new month is a fresh
+// period even before the first spending resets the row).
+func (b Brain) used(now time.Time) float64 {
+	if b.PeriodStart.Before(monthStart(now)) {
+		return 0
 	}
-	return float64(b.AllowanceCredits) - used
+	return float64(b.UsedCreditsThisPeriod)
+}
+
+func monthStart(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+// PlanLeft is what's left of this period's plan credits, never below zero.
+func (b Brain) PlanLeft(now time.Time) float64 {
+	return max(float64(b.AllowanceCredits)-b.used(now), 0)
+}
+
+// CreditsLeft is what the workspace has: plan credits left plus bought ones.
+func (b Brain) CreditsLeft(now time.Time) float64 {
+	return b.PlanLeft(now) + float64(b.BoughtCredits)
+}
+
+// CanRun reports whether helpers may spend: there are credits, or the plan
+// lets them run over and the overrun isn't used up.
+func (b Brain) CanRun(now time.Time) bool {
+	return b.Mode != "included" || b.CreditsLeft(now) > 0 ||
+		b.used(now) < float64(b.AllowanceCredits)+float64(b.OverrunCredits)
+}
+
+// CanAdd reports whether a new helper may be added: only with credits, not
+// in the overrun.
+func (b Brain) CanAdd(now time.Time) bool {
+	return b.Mode != "included" || b.CreditsLeft(now) > 0
+}
+
+// CreditPack is credits bought once (or given): kept until used or expired.
+type CreditPack struct {
+	ID          string    `json:"id"`
+	WorkspaceID string    `json:"workspace_id"`
+	UserID      string    `json:"user_id"`
+	Credits     Num       `json:"credits"`
+	CreditsLeft Num       `json:"credits_left"`
+	Source      string    `json:"source,omitzero"` // purchase, gift
+	Reference   *string   `json:"reference,omitempty"`
+	ExpiresAt   time.Time `json:"expires_at"`
+	CreatedAt   time.Time `json:"created_at,omitzero"`
+}
+
+// Spend takes credits off a brain the way spend_credits (migrations/0022)
+// does: plan credits first, then the packs (soonest expiry first), the rest
+// past the plan. It changes b and packs in place and sets b.Warn. The
+// stores that keep no SQL (memory, the Eurobase fake) use it.
+func Spend(b *Brain, packs []*CreditPack, credits float64, now time.Time) {
+	if month := monthStart(now); b.PeriodStart.Before(month) {
+		b.UsedCreditsThisPeriod, b.PeriodStart, b.Warned = 0, month, 0
+	}
+	need := credits
+	take := min(need, max(float64(b.AllowanceCredits-b.UsedCreditsThisPeriod), 0))
+	b.UsedCreditsThisPeriod += Num(take)
+	need -= take
+
+	live := make([]*CreditPack, 0, len(packs))
+	for _, p := range packs {
+		if p.CreditsLeft > 0 && p.ExpiresAt.After(now) {
+			live = append(live, p)
+		}
+	}
+	slices.SortStableFunc(live, func(x, y *CreditPack) int { return x.ExpiresAt.Compare(y.ExpiresAt) })
+	for _, p := range live {
+		if need <= 0 {
+			break
+		}
+		take = min(need, float64(p.CreditsLeft))
+		p.CreditsLeft -= Num(take)
+		need -= take
+	}
+	b.UsedCreditsThisPeriod += Num(need)
+	b.BoughtCredits = BoughtLeft(packs, now)
+
+	b.Warn = 0
+	if b.Mode == "included" && b.AllowanceCredits > 0 {
+		switch {
+		case b.UsedCreditsThisPeriod >= b.AllowanceCredits && b.Warned < 100:
+			b.Warn = 100
+		case float64(b.UsedCreditsThisPeriod) >= float64(b.AllowanceCredits)*0.8 && b.Warned < 80:
+			b.Warn = 80
+		}
+	}
+	b.Warned = max(b.Warned, b.Warn)
+	b.Status = CreditState(*b)
+}
+
+// BoughtLeft sums what packs that haven't expired still hold.
+func BoughtLeft(packs []*CreditPack, now time.Time) Num {
+	var n Num
+	for _, p := range packs {
+		if p.ExpiresAt.After(now) {
+			n += p.CreditsLeft
+		}
+	}
+	return n
+}
+
+// CreditState is the brain's status from its numbers (credit_state, 0022).
+func CreditState(b Brain) string {
+	switch {
+	case b.Mode != "included":
+		return b.Status
+	case b.UsedCreditsThisPeriod < b.AllowanceCredits || b.BoughtCredits > 0:
+		if b.Status == "allowance_used" || b.Status == "overrun" {
+			return "ok"
+		}
+		return b.Status
+	case b.UsedCreditsThisPeriod < b.AllowanceCredits+b.OverrunCredits:
+		return "overrun"
+	}
+	return "allowance_used"
 }
 
 type OutboundMessage struct {

@@ -1001,6 +1001,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '402':
+          description: No credits left (code no_credits); a new helper needs credits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
   /helpers/{helperId}:
@@ -1815,7 +1821,7 @@ components:
         code:
           type: string
           description: Stable machine code
-          enum: [bad_request, unauthorized, forbidden, not_invited, not_found, conflict, auth_unavailable, rate_limited, unavailable, webhook_invalid, webhook_gone, webhook_rejected, webhook_unreachable, posta_account_exists, posta_key_invalid, posta_elsewhere, posta_trial_expired, posta_plan_inactive, posta_channel_limit, posta_login_failed, internal]
+          enum: [bad_request, unauthorized, forbidden, not_invited, not_found, conflict, auth_unavailable, rate_limited, unavailable, webhook_invalid, webhook_gone, webhook_rejected, webhook_unreachable, posta_account_exists, posta_key_invalid, posta_elsewhere, posta_trial_expired, posta_plan_inactive, posta_channel_limit, posta_login_failed, no_credits, internal]
     User:
       type: object
       required: [id, email]
@@ -2107,16 +2113,27 @@ components:
           $ref: '#/components/schemas/BrainMeter'
     BrainMeter:
       type: object
-      required: [mode, allowance_credits, credits_left]
+      required: [mode, allowance_credits, credits_left, bought_credits, state]
       properties:
         mode:
           type: string
           enum: [included, byok]
         allowance_credits:
           type: number
-          description: Included credits per month
+          description: The plan's credits per period
         credits_left:
           type: number
+          description: Plan credits left this period (bought credits are extra)
+        bought_credits:
+          type: number
+          description: Credits bought once; they stay until used or expired
+        state:
+          type: string
+          enum: [ok, overrun, used_up]
+          description: |
+            ok: there are credits. overrun: the plan credits are used up, helpers
+            keep running for a while, no new helper can be added. used_up: helpers
+            that need credits stop.
     ShelfTemplate:
       type: object
       required: [slug, name, promise, category, avatar, bricks, questions, brain, places, paid, match]

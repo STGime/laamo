@@ -124,8 +124,16 @@ export const de: Record<Key, string> = {
 	'signin.go': 'Anmelden',
 	'signin.bad': 'Das Token hat nicht funktioniert. Tokens gelten eine Stunde.',
 
-	'feed.brain': 'Brain {pct} %',
-	'feed.brainTitle': 'Noch {left} von {total} Brain-Credits diesen Monat',
+	'feed.credits': '{n} Credits',
+	'feed.credits.one': '1 Credit',
+	'feed.creditsTitle':
+		'Von den {total} Credits deines Tarifs sind in diesem Zeitraum noch {left} übrig',
+	'feed.creditsTitleBought':
+		'Von den {total} Credits deines Tarifs sind in diesem Zeitraum noch {left} übrig, dazu {bought} gekaufte',
+	'feed.creditsOverrun':
+		'Die Credits deines Tarifs sind verbraucht. Deine Helfer laufen vorerst weiter, aber du kannst keinen neuen anlegen.',
+	'feed.creditsUsedUp':
+		'Du hast keine Credits mehr. Helfer, die Credits brauchen, pausieren bis zum nächsten Zeitraum.',
 	'feed.more': 'Ältere zeigen',
 	'feed.dismiss': 'Ausblenden',
 	'feed.hidden': 'Ausgeblendet',
@@ -333,6 +341,8 @@ export const de: Record<Key, string> = {
 	'tpl.askHint':
 		'Fügt den Helfer zu deinen Helfern hinzu. Er stellt dir seine Frage bei jedem Lauf, zum ersten Mal gleich jetzt.',
 	'tpl.failed': 'Das hat nicht geklappt: {error}',
+	'tpl.noCredits':
+		'Du hast keine Credits mehr und kannst deshalb gerade keinen Helfer anlegen. Die Credits deines Tarifs kommen mit dem nächsten Zeitraum zurück.',
 	'helpers.runNow': 'Jetzt ausführen',
 	'helpers.photo': 'Foto',
 	'helpers.byEmail': 'startet per E-Mail',

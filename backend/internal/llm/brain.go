@@ -74,7 +74,7 @@ func (b *Brain) Ask(ctx context.Context, m Meter, req Request) (Response, error)
 	if err != nil {
 		return Response{}, fmt.Errorf("llm: load brain: %w", err)
 	}
-	if brain.Mode == "included" && brain.CreditsLeft(b.now()) <= 0 {
+	if !brain.CanRun(b.now()) {
 		return Response{}, ErrAllowance
 	}
 
@@ -115,7 +115,7 @@ func (b *Brain) meter(ctx context.Context, m Meter, res Response) error {
 	})
 	// The ledger row is the record of truth; a missed counter update only
 	// delays the allowance check, so its error doesn't fail the brick.
-	_, _ = b.Store.AddBrainUsage(ctx, m.WorkspaceID(), credits)
+	b.spend(ctx, m, credits)
 	return errors.Join(tokErr, recErr)
 }
 
@@ -129,7 +129,7 @@ func (b *Brain) CanSpend(ctx context.Context, m Meter) error {
 	if err != nil {
 		return fmt.Errorf("llm: load brain: %w", err)
 	}
-	if brain.Mode == "included" && brain.CreditsLeft(b.now()) <= 0 {
+	if !brain.CanRun(b.now()) {
 		return ErrAllowance
 	}
 	return nil
@@ -146,7 +146,7 @@ func (b *Brain) Spend(ctx context.Context, m Meter, kind, model string, units, u
 	credits := math.Round(eur/CreditEUR*1000) / 1000
 	err := m.Record(ctx, store.UsageEntry{Kind: kind, BrainMode: new("included"), Model: &model,
 		Units: store.Num(units), BrainCredits: store.Num(credits), EstCostEUR: store.Num(eur)})
-	_, _ = b.Store.AddBrainUsage(ctx, m.WorkspaceID(), credits)
+	b.spend(ctx, m, credits)
 	return err
 }
 
@@ -194,4 +194,27 @@ func decodeJSON(res Response, out any, check func() error) error {
 		return check()
 	}
 	return nil
+}
+
+// Settler is a Meter that charges credits itself: a run is charged in
+// whole credits for everything it used, not call by call.
+type Settler interface{ SettlesCredits() bool }
+
+// spend takes a call's credits off the workspace, unless the meter settles
+// them itself.
+func (b *Brain) spend(ctx context.Context, m Meter, credits float64) {
+	if s, ok := m.(Settler); ok && s.SettlesCredits() {
+		return
+	}
+	_, _ = b.Store.SpendCredits(ctx, m.WorkspaceID(), credits)
+}
+
+// Credits is a cost in whole credits. One credit is the smallest amount:
+// anything used is at least one, and a part of a credit counts as one.
+func Credits(eur float64) int {
+	if eur <= 0 {
+		return 0
+	}
+	// Costs are kept to six places; round first so 3.0000001 stays 3.
+	return int(math.Ceil(math.Round(eur/CreditEUR*1000) / 1000))
 }

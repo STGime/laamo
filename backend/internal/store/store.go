@@ -177,9 +177,13 @@ type PlaceStore interface {
 type BrainStore interface {
 	// GetBrain returns a workspace's brain, or ErrNotFound.
 	GetBrain(ctx context.Context, workspaceID string) (Brain, error)
-	// AddBrainUsage counts credits against the brain (a new month starts a
-	// new period) and returns the updated brain.
-	AddBrainUsage(ctx context.Context, workspaceID string, credits float64) (Brain, error)
+	// SpendCredits takes credits off a workspace: plan credits first, then
+	// bought ones, the rest past the plan (a new month starts a fresh
+	// period). The result's Warn says when to tell the user.
+	SpendCredits(ctx context.Context, workspaceID string, credits float64) (Brain, error)
+	// AddCreditPack adds bought (or given) credits that stay for months.
+	// A reference is taken once: the same one again adds nothing.
+	AddCreditPack(ctx context.Context, workspaceID string, credits float64, months int, source, reference string) (Brain, error)
 }
 
 type OutboundStore interface {

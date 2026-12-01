@@ -166,7 +166,9 @@
 		});
 		if (!data) {
 			busy = false;
-			error = t('tpl.failed', { error: (err as { error?: string } | undefined)?.error ?? '' });
+			const e = err as { error?: string; code?: string } | undefined;
+			error =
+				e?.code === 'no_credits' ? t('tpl.noCredits') : t('tpl.failed', { error: e?.error ?? '' });
 			return;
 		}
 		if (takesPhotos) goto(`/helpers/${data.helper.id}`);

@@ -1,9 +1,9 @@
 package eurobasetest
 
 import (
+	"cmp"
 	"encoding/json"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/STGime/laamo/backend/internal/store"
@@ -53,35 +53,93 @@ func createWorkspace(f *Fake, args map[string]json.RawMessage) (any, error) {
 	return ws, nil
 }
 
-// addBrainUsage mirrors add_brain_usage (migrations/0009).
-func addBrainUsage(f *Fake, args map[string]json.RawMessage) (any, error) {
+// brainOf reads a workspace's brain row and its credit packs as the store
+// types, so the fake can use the same arithmetic as the memory store.
+func brainOf(f *Fake, ws string) (Row, store.Brain, []Row, []*store.CreditPack, bool) {
+	for _, row := range f.rows["brains"] {
+		if row["workspace_id"] != ws {
+			continue
+		}
+		var b store.Brain
+		raw, _ := json.Marshal(row)
+		_ = json.Unmarshal(raw, &b)
+		var rows []Row
+		var packs []*store.CreditPack
+		for _, pr := range f.rows["credit_packs"] {
+			if pr["workspace_id"] != ws {
+				continue
+			}
+			var p store.CreditPack
+			raw, _ := json.Marshal(pr)
+			_ = json.Unmarshal(raw, &p)
+			rows, packs = append(rows, pr), append(packs, &p)
+		}
+		return row, b, rows, packs, true
+	}
+	return nil, store.Brain{}, nil, nil, false
+}
+
+func putBrain(row Row, b store.Brain) Row {
+	row["used_credits_this_period"] = float64(b.UsedCreditsThisPeriod)
+	row["period_start"] = ts(b.PeriodStart)
+	row["bought_credits"] = float64(b.BoughtCredits)
+	row["warned"] = float64(b.Warned)
+	row["status"] = b.Status
+	return copyRow(row)
+}
+
+// spendCredits mirrors spend_credits (migrations/0022).
+func spendCredits(f *Fake, args map[string]json.RawMessage) (any, error) {
 	ws := argString(args, "ws")
 	var credits float64
 	_ = json.Unmarshal(args["credits"], &credits)
 	if credits < 0 {
 		return nil, &PGError{Code: "22023", Message: "credits must be zero or more"}
 	}
-	for _, b := range f.rows["brains"] {
-		if b["workspace_id"] != ws {
-			continue
-		}
-		now := f.at()
-		month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-		used, _ := b["used_credits_this_period"].(float64)
-		if parseTS(b["period_start"]).Before(month) {
-			used = 0
-			b["period_start"] = ts(month)
-		}
-		used += credits
-		b["used_credits_this_period"] = used
-		allowance, _ := b["allowance_credits"].(float64)
-		switch {
-		case b["mode"] == "included" && used >= allowance:
-			b["status"] = "allowance_used"
-		case b["status"] == "allowance_used":
-			b["status"] = "ok"
-		}
-		return copyRow(b), nil
+	row, b, packRows, packs, ok := brainOf(f, ws)
+	if !ok {
+		return nil, &PGError{Code: "P0002", Message: "workspace " + ws + " has no brain"}
 	}
-	return nil, &PGError{Code: "P0002", Message: "workspace " + ws + " has no brain"}
+	store.Spend(&b, packs, credits, f.at())
+	for i, p := range packs {
+		packRows[i]["credits_left"] = float64(p.CreditsLeft)
+	}
+	out := putBrain(row, b)
+	out["warn"] = float64(b.Warn)
+	return out, nil
+}
+
+// addCreditPack mirrors add_credit_pack (migrations/0022).
+func addCreditPack(f *Fake, args map[string]json.RawMessage) (any, error) {
+	ws := argString(args, "ws")
+	var credits float64
+	var months int
+	_ = json.Unmarshal(args["credits"], &credits)
+	_ = json.Unmarshal(args["months"], &months)
+	if credits <= 0 || months < 1 || months > 60 {
+		return nil, &PGError{Code: "22023", Message: "credits must be above zero and months between 1 and 60"}
+	}
+	row, b, _, _, ok := brainOf(f, ws)
+	if !ok {
+		return nil, &PGError{Code: "P0002", Message: "workspace " + ws + " has no brain"}
+	}
+	ref := argString(args, "reference")
+	taken := false
+	for _, pr := range f.rows["credit_packs"] {
+		taken = taken || (ref != "" && pr["reference"] == ref)
+	}
+	if !taken {
+		pack := Row{"workspace_id": ws, "user_id": row["user_id"], "credits": credits, "credits_left": credits,
+			"source": cmp.Or(argString(args, "source"), "purchase"), "expires_at": ts(f.at().AddDate(0, months, 0))}
+		if ref != "" {
+			pack["reference"] = ref
+		}
+		if _, err := f.insert("credit_packs", pack); err != nil {
+			return nil, err
+		}
+	}
+	_, _, _, packs, _ := brainOf(f, ws)
+	b.BoughtCredits = store.BoughtLeft(packs, f.at())
+	b.Status = store.CreditState(b)
+	return putBrain(row, b), nil
 }

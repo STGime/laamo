@@ -1030,6 +1030,7 @@ export interface components {
 				| 'posta_plan_inactive'
 				| 'posta_channel_limit'
 				| 'posta_login_failed'
+				| 'no_credits'
 				| 'internal';
 		};
 		User: {
@@ -1211,9 +1212,19 @@ export interface components {
 		BrainMeter: {
 			/** @enum {string} */
 			mode: 'included' | 'byok';
-			/** @description Included credits per month */
+			/** @description The plan's credits per period */
 			allowance_credits: number;
+			/** @description Plan credits left this period (bought credits are extra) */
 			credits_left: number;
+			/** @description Credits bought once; they stay until used or expired */
+			bought_credits: number;
+			/**
+			 * @description ok: there are credits. overrun: the plan credits are used up, helpers
+			 *     keep running for a while, no new helper can be added. used_up: helpers
+			 *     that need credits stop.
+			 * @enum {string}
+			 */
+			state: 'ok' | 'overrun' | 'used_up';
 		};
 		ShelfTemplate: {
 			/** @example morning-briefing */
@@ -2613,6 +2624,15 @@ export interface operations {
 			};
 			400: components['responses']['BadRequest'];
 			401: components['responses']['Unauthorized'];
+			/** @description No credits left (code no_credits); a new helper needs credits */
+			402: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Error'];
+				};
+			};
 			404: components['responses']['NotFound'];
 		};
 	};

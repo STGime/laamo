@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -143,6 +142,13 @@ func (s *Server) CreateHelper(ctx context.Context, req CreateHelperRequestObject
 	}
 	bad := func(msg string) (CreateHelperResponseObject, error) {
 		return CreateHelper400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, msg))}, nil
+	}
+	// A new helper needs credits. In the overrun (Pro) the ones there keep
+	// running, but none can be added.
+	if b, err := s.store.GetBrain(ctx, w.ID); err == nil && !b.CanAdd(time.Now()) {
+		return CreateHelper402JSONResponse(apiErr(ErrorCodeNoCredits, "no credits left: a new helper needs credits")), nil
+	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, err
 	}
 	if req.Body.Template == BlankTemplate {
 		return s.createBlank(ctx, w, req.Body.Answers["list"])
@@ -539,7 +545,7 @@ func (s *Server) GetHelper(ctx context.Context, req GetHelperRequestObject) (Get
 	}
 	for _, r := range runs {
 		rs := RunSummary{Id: uuid(r.ID), Status: RunSummaryStatus(r.Status), TriggerType: r.TriggerType,
-			Test: r.TestMode, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt, Credits: runCredits(float64(r.CostEUR))}
+			Test: r.TestMode, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt, Credits: max(r.Credits, llm.Credits(float64(r.CostEUR)))}
 		if r.Status == store.RunDone {
 			if rs.CardsOut, err = s.cardsOut(ctx, r.ID); err != nil {
 				return nil, err
@@ -642,15 +648,4 @@ func uniqueName(name string, existing []store.Helper) string {
 			return n
 		}
 	}
-}
-
-// runCredits says what a run used in whole credits. One credit is the
-// smallest amount there is: a run that used anything used at least one,
-// and a part of a credit counts as a whole one.
-func runCredits(eur float64) int {
-	if eur <= 0 {
-		return 0
-	}
-	// Costs are kept to six places; round first so 3.0000001 stays 3.
-	return int(math.Ceil(math.Round(eur/llm.CreditEUR*1000) / 1000))
 }

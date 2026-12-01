@@ -100,7 +100,7 @@ func New(t interface{ Cleanup(func()) }) *Fake {
 		tables:  laamoTables(),
 		rows:    map[string][]Row{},
 		Objects: map[string][]byte{},
-		rpcs:    map[string]RPCFunc{"insert_cards": insertCards, "claim_jobs": claimJobs, "extend_lease": extendLease, "finish_job": finishJob, "create_workspace": createWorkspace, "add_brain_usage": addBrainUsage},
+		rpcs:    map[string]RPCFunc{"insert_cards": insertCards, "claim_jobs": claimJobs, "extend_lease": extendLease, "finish_job": finishJob, "create_workspace": createWorkspace, "spend_credits": spendCredits, "add_credit_pack": addCreditPack},
 	}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.Server.Close)
@@ -524,11 +524,13 @@ func laamoTables() map[string]table {
 		"places":     {defaults: with(ts("created_at"), Row{"meta": Row{}})},
 		"brains": {defaults: func(now string) Row {
 			r := Row{"created_at": now, "updated_at": now, "mode": "included", "status": "ok",
-				"allowance_credits": 500.0, "used_credits_this_period": 0.0}
+				"allowance_credits": 200.0, "used_credits_this_period": 0.0,
+				"overrun_credits": 0.0, "bought_credits": 0.0, "warned": 0.0}
 			t, _ := time.Parse(TimeFormat, now)
 			r["period_start"] = time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC).Format(TimeFormat)
 			return r
 		}, uniques: [][]string{{"workspace_id"}}},
+		"credit_packs":    {defaults: with(ts("created_at"), Row{"source": "purchase"})},
 		"helpers":         {defaults: with(ts("created_at", "updated_at"), Row{"status": "draft", "created_via": "scratch"})},
 		"helper_versions": {defaults: ts("created_at"), uniques: [][]string{{"helper_id", "version"}}},
 		"triggers":        {defaults: with(ts("created_at", "updated_at"), Row{"config": Row{}}), uniques: [][]string{{"inbound_address"}, {"webhook_token"}}},

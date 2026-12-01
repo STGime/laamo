@@ -28,5 +28,15 @@
     "action": "purge_waitlist",
     "run_as": "service",
     "enabled": true
+  },
+  {
+    "name": "expire-credit-packs",
+    "description": "Bought credits past their date stop counting (Laamo)",
+    "schedule": "23 2 * * *",
+    "timezone": "UTC",
+    "action_type": "rpc",
+    "action": "expire_credit_packs",
+    "run_as": "service",
+    "enabled": true
   }
 ]

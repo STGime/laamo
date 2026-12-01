@@ -122,8 +122,15 @@ export const en = {
 	'signin.go': 'Sign in',
 	'signin.bad': 'That token didn’t work. Tokens last one hour.',
 
-	'feed.brain': 'Brain {pct}%',
-	'feed.brainTitle': '{left} of {total} brain credits left this month',
+	'feed.credits': '{n} credits',
+	'feed.credits.one': '1 credit',
+	'feed.creditsTitle': '{left} of your plan’s {total} credits are left this period',
+	'feed.creditsTitleBought':
+		'{left} of your plan’s {total} credits are left this period, plus {bought} you bought',
+	'feed.creditsOverrun':
+		'Your plan’s credits are used up. Your helpers keep running for now, but you can’t add a new one.',
+	'feed.creditsUsedUp':
+		'You have no credits left. Helpers that need credits are stopped until the next period.',
 	'feed.more': 'Show older',
 	'feed.dismiss': 'Hide',
 	'feed.hidden': 'Hidden',
@@ -324,6 +331,8 @@ export const en = {
 	'tpl.askHint':
 		'Adds the helper to your helpers. It asks you its question every time you run it, starting now.',
 	'tpl.failed': 'That didn’t work: {error}',
+	'tpl.noCredits':
+		'You have no credits left, so you can’t add a helper right now. Your plan’s credits come back with the next period.',
 	'helpers.runNow': 'Run now',
 	'helpers.photo': 'Photo',
 	'helpers.byEmail': 'starts with an email',

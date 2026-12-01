@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/STGime/laamo/backend/internal/catalog"
 	"github.com/STGime/laamo/backend/internal/engine"
@@ -689,22 +690,67 @@ func TestBrainIsMeteredPerRun(t *testing.T) {
 		usage[0].WorkspaceID != e.ws.ID || float64(usage[0].BrainCredits) != 0.1 {
 		t.Fatalf("ledger: %+v", usage)
 	}
+	// The run is charged whole credits for all it used: the search (1) and
+	// the AI (0.1) are 1.1, so 2. Not call by call, and never a fraction.
 	b, _ := e.store.GetBrain(context.Background(), e.ws.ID)
-	if float64(b.UsedCreditsThisPeriod) != 0.1 {
-		t.Fatalf("allowance: %v", b.UsedCreditsThisPeriod)
+	if float64(b.UsedCreditsThisPeriod) != 2 || r.Credits != 2 {
+		t.Fatalf("charged: brain %v, run %d", b.UsedCreditsThisPeriod, r.Credits)
+	}
+}
+
+// Pro runs past its plan credits for a while (the overrun); bought credits
+// are used before that, and the first time the plan is used up it is said.
+func TestCreditsOverrunAndBought(t *testing.T) {
+	ctx := context.Background()
+	e := withBrain(t)
+	e.store.PutBrain(store.Brain{WorkspaceID: e.ws.ID, UserID: e.ws.UserID, AllowanceCredits: 100, OverrunCredits: 20,
+		UsedCreditsThisPeriod: 99})
+	if _, err := e.store.AddCreditPack(ctx, e.ws.ID, 3, 12, "purchase", ""); err != nil {
+		t.Fatal(err)
+	}
+	// 2 credits: the last plan credit, then one bought.
+	if r := e.run(e.start("manual", false)); r.Status != store.RunDone || r.Credits != 2 {
+		t.Fatalf("run: %s, %d credits", r.Status, r.Credits)
+	}
+	b, _ := e.store.GetBrain(ctx, e.ws.ID)
+	if b.UsedCreditsThisPeriod != 100 || b.BoughtCredits != 2 || b.Status != "ok" {
+		t.Fatalf("after the first run: %+v", b)
+	}
+	said := 0
+	for _, f := range e.store.FeedCards() {
+		if fmt.Sprint(f.Payload["credits"]) == "100" && strings.Contains(*f.Body, "credits you bought") {
+			said++
+		}
+	}
+	if said != 1 {
+		t.Fatalf("plan used up said %d times: %+v", said, e.store.FeedCards())
+	}
+	// Bought credits gone: the overrun carries the helpers on.
+	e.run(e.start("manual", false))
+	r := e.run(e.start("manual", false))
+	b, _ = e.store.GetBrain(ctx, e.ws.ID)
+	if r.Status != store.RunDone || b.BoughtCredits != 0 || b.Status != "overrun" || b.CanAdd(time.Now()) {
+		t.Fatalf("in the overrun: run %s, %+v", r.Status, b)
+	}
+	// Past the overrun nothing that costs credits starts.
+	e.store.PutBrain(store.Brain{WorkspaceID: e.ws.ID, UserID: e.ws.UserID, AllowanceCredits: 100, OverrunCredits: 20,
+		UsedCreditsThisPeriod: 120})
+	before := e.calls.get("look.search")
+	if r := e.run(e.start("manual", false)); r.Status != store.RunStopped || e.calls.get("look.search") != before || r.Credits != 0 {
+		t.Fatalf("past the overrun: %s, %d credits", r.Status, r.Credits)
 	}
 }
 
 func TestAllowanceStopsTheRun(t *testing.T) {
 	e := withBrain(t)
-	if _, err := e.store.AddBrainUsage(context.Background(), e.ws.ID, 500); err != nil {
+	if _, err := e.store.SpendCredits(context.Background(), e.ws.ID, 500); err != nil {
 		t.Fatal(err)
 	}
 	r := e.run(e.start("manual", false))
 	if r.Status != store.RunStopped || e.calls.get("do.chat") != 0 {
 		t.Fatalf("run %s", r.Status)
 	}
-	if f := e.feed(r.ID); len(f) != 1 || !strings.Contains(*f[0].Body, "allowance") || !strings.Contains(*f[0].Body, "Upgrade") {
+	if f := e.feed(r.ID); len(f) != 1 || !strings.Contains(*f[0].Body, "no credits left") || !strings.Contains(*f[0].Body, "upgrade") {
 		t.Fatalf("feed: %+v", f)
 	}
 }
