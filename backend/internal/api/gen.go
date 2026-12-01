@@ -1314,8 +1314,8 @@ type RunSummary struct {
 	CardsOut  *int      `json:"cards_out,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 
-	// Credits Credits the run used. What a credit costs is never sent.
-	Credits     float32            `json:"credits"`
+	// Credits Whole credits the run used (at least 1 once it used anything). What a credit costs is never sent.
+	Credits     int                `json:"credits"`
 	FinishedAt  *time.Time         `json:"finished_at,omitempty"`
 	Id          openapi_types.UUID `json:"id"`
 	Status      RunSummaryStatus   `json:"status"`

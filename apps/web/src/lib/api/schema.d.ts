@@ -1407,7 +1407,7 @@ export interface components {
 			created_at: string;
 			/** Format: date-time */
 			finished_at?: string;
-			/** @description Credits the run used. What a credit costs is never sent. */
+			/** @description Whole credits the run used (at least 1 once it used anything). What a credit costs is never sent. */
 			credits: number;
 			/** @description Cards the run ended with (its last finished brick), once it is done */
 			cards_out?: number;

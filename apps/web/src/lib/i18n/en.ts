@@ -407,7 +407,6 @@ export const en = {
 	'helper.cards.one': '→ 1 card',
 	'helper.credits': '{n} credits',
 	'helper.credits.one': '1 credit',
-	'helper.creditsUnder1': 'under 1 credit',
 	'helper.learned': 'Learned from {n} of your picks.',
 	'helper.learned.one': 'Learned from 1 of your picks.',
 	'helper.forget': 'Forget',

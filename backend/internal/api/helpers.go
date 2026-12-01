@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -538,7 +539,7 @@ func (s *Server) GetHelper(ctx context.Context, req GetHelperRequestObject) (Get
 	}
 	for _, r := range runs {
 		rs := RunSummary{Id: uuid(r.ID), Status: RunSummaryStatus(r.Status), TriggerType: r.TriggerType,
-			Test: r.TestMode, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt, Credits: float32(float64(r.CostEUR) / llm.CreditEUR)}
+			Test: r.TestMode, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt, Credits: runCredits(float64(r.CostEUR))}
 		if r.Status == store.RunDone {
 			if rs.CardsOut, err = s.cardsOut(ctx, r.ID); err != nil {
 				return nil, err
@@ -641,4 +642,15 @@ func uniqueName(name string, existing []store.Helper) string {
 			return n
 		}
 	}
+}
+
+// runCredits says what a run used in whole credits. One credit is the
+// smallest amount there is: a run that used anything used at least one,
+// and a part of a credit counts as a whole one.
+func runCredits(eur float64) int {
+	if eur <= 0 {
+		return 0
+	}
+	// Costs are kept to six places; round first so 3.0000001 stays 3.
+	return int(math.Ceil(math.Round(eur/llm.CreditEUR*1000) / 1000))
 }

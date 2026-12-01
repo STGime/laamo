@@ -2450,8 +2450,8 @@ components:
           type: string
           format: date-time
         credits:
-          type: number
-          description: Credits the run used. What a credit costs is never sent.
+          type: integer
+          description: Whole credits the run used (at least 1 once it used anything). What a credit costs is never sent.
         cards_out:
           type: integer
           description: Cards the run ended with (its last finished brick), once it is done

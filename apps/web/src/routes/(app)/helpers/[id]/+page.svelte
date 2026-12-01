@@ -228,9 +228,7 @@
 
 	// What a run used, in credits. Money is never shown.
 	function creditsText(n: number): string {
-		if (!(n > 0)) return '';
-		if (n < 1) return ` · ${t('helper.creditsUnder1')}`;
-		return ` · ${t('helper.credits', { n: Math.round(n) })}`;
+		return n > 0 ? ` · ${t('helper.credits', { n })}` : '';
 	}
 </script>
 

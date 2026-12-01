@@ -418,7 +418,6 @@ export const de: Record<Key, string> = {
 	'helper.cards.one': '→ 1 Karte',
 	'helper.credits': '{n} Credits',
 	'helper.credits.one': '1 Credit',
-	'helper.creditsUnder1': 'unter 1 Credit',
 	'helper.learned': 'Hat aus {n} deiner Auswahlen gelernt.',
 	'helper.learned.one': 'Hat aus 1 deiner Auswahlen gelernt.',
 	'helper.forget': 'Vergessen',
