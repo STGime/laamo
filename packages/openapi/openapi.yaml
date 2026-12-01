@@ -514,6 +514,27 @@ paths:
         schema:
           type: string
           format: uuid
+    patch:
+      operationId: updateListItem
+      summary: Tick or untick a checklist item, or change its text
+      tags: [lists]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListItemPatch'
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListRow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
     delete:
       operationId: deleteListRow
       summary: Delete one row
@@ -521,6 +542,42 @@ paths:
       responses:
         '204':
           description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /lists/{listId}/items:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    post:
+      operationId: addListItem
+      summary: Add an item to a checklist
+      tags: [lists]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewListItem'
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListRow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /lists/{listId}/done:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    delete:
+      operationId: clearDoneItems
+      summary: Remove the ticked items of a checklist
+      tags: [lists]
+      responses:
+        '204':
+          description: Removed
         '404':
           $ref: '#/components/responses/NotFound'
   /lists/{listId}/csv:
@@ -1652,6 +1709,29 @@ components:
     PlaceType:
       type: string
       enum: [discord, slack, teams, telegram, email, posta]
+    ListKind:
+      type: string
+      enum: [table, checklist]
+      description: |
+        table: rows with columns, what helpers save to (the default).
+        checklist: items you add, tick off and remove (to-dos, shopping).
+    NewListItem:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+    ListItemPatch:
+      type: object
+      properties:
+        done:
+          type: boolean
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
     NewList:
       type: object
       required: [name]
@@ -1660,6 +1740,8 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        kind:
+          $ref: '#/components/schemas/ListKind'
     AddListRows:
       type: object
       required: [feed_card_id]
@@ -1695,15 +1777,20 @@ components:
           $ref: '#/components/schemas/ListSummary'
     ListSummary:
       type: object
-      required: [id, name, rows, created_at, updated_at]
+      required: [id, name, kind, rows, created_at, updated_at]
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+        kind:
+          $ref: '#/components/schemas/ListKind'
         rows:
           type: integer
+        open:
+          type: integer
+          description: Checklists only. Items not ticked yet
         share_token:
           type: string
           description: Set while the read-only share link is on
@@ -1729,6 +1816,9 @@ components:
         data:
           type: object
           additionalProperties: true
+        done:
+          type: boolean
+          description: Checklists only. The item is ticked
         created_at:
           type: string
           format: date-time
@@ -1751,10 +1841,12 @@ components:
           description: Rows that match the search (rows holds at most 500 of them)
     SharedList:
       type: object
-      required: [name, columns, rows]
+      required: [name, kind, columns, rows]
       properties:
         name:
           type: string
+        kind:
+          $ref: '#/components/schemas/ListKind'
         columns:
           type: array
           items:

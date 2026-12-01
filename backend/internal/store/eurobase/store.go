@@ -368,6 +368,10 @@ func (s *Store) EmptyList(ctx context.Context, listID string) error {
 	return mapErr(s.c.RPC(ctx, "empty_list", map[string]any{"p_list": listID}, nil))
 }
 
+func (s *Store) UpdateListRow(ctx context.Context, id string, p store.ListRowPatch) (store.ListRow, error) {
+	return updateRow[store.ListRow](ctx, s, "list_rows", id, p)
+}
+
 func (s *Store) DeleteListRow(ctx context.Context, id string) error {
 	return mapErr(s.c.Delete(ctx, "list_rows", id))
 }

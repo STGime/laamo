@@ -281,6 +281,45 @@ export interface paths {
 		delete: operations['deleteListRow'];
 		options?: never;
 		head?: never;
+		/** Tick or untick a checklist item, or change its text */
+		patch: operations['updateListItem'];
+		trace?: never;
+	};
+	'/lists/{listId}/items': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				listId: components['parameters']['ListId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** Add an item to a checklist */
+		post: operations['addListItem'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/lists/{listId}/done': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				listId: components['parameters']['ListId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** Remove the ticked items of a checklist */
+		delete: operations['clearDoneItems'];
+		options?: never;
+		head?: never;
 		patch?: never;
 		trace?: never;
 	};
@@ -922,8 +961,22 @@ export interface components {
 		};
 		/** @enum {string} */
 		PlaceType: 'discord' | 'slack' | 'teams' | 'telegram' | 'email' | 'posta';
+		/**
+		 * @description table: rows with columns, what helpers save to (the default).
+		 *     checklist: items you add, tick off and remove (to-dos, shopping).
+		 * @enum {string}
+		 */
+		ListKind: 'table' | 'checklist';
+		NewListItem: {
+			title: string;
+		};
+		ListItemPatch: {
+			done?: boolean;
+			title?: string;
+		};
 		NewList: {
 			name: string;
+			kind?: components['schemas']['ListKind'];
 		};
 		AddListRows: {
 			/**
@@ -946,7 +999,10 @@ export interface components {
 			/** Format: uuid */
 			id: string;
 			name: string;
+			kind: components['schemas']['ListKind'];
 			rows: number;
+			/** @description Checklists only. Items not ticked yet */
+			open?: number;
 			/** @description Set while the read-only share link is on */
 			share_token?: string;
 			/** Format: date-time */
@@ -963,6 +1019,8 @@ export interface components {
 			data: {
 				[key: string]: unknown;
 			};
+			/** @description Checklists only. The item is ticked */
+			done?: boolean;
 			/** Format: date-time */
 			created_at: string;
 		};
@@ -975,6 +1033,7 @@ export interface components {
 		};
 		SharedList: {
 			name: string;
+			kind: components['schemas']['ListKind'];
 			columns: components['schemas']['ListColumn'][];
 			/** @description At most 2000 rows, newest first */
 			rows: components['schemas']['ListRow'][];
@@ -2085,6 +2144,84 @@ export interface operations {
 		requestBody?: never;
 		responses: {
 			/** @description Deleted */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			404: components['responses']['NotFound'];
+		};
+	};
+	updateListItem: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				listId: components['parameters']['ListId'];
+				rowId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ListItemPatch'];
+			};
+		};
+		responses: {
+			/** @description Changed */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ListRow'];
+				};
+			};
+			400: components['responses']['BadRequest'];
+			404: components['responses']['NotFound'];
+		};
+	};
+	addListItem: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				listId: components['parameters']['ListId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NewListItem'];
+			};
+		};
+		responses: {
+			/** @description Added */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ListRow'];
+				};
+			};
+			400: components['responses']['BadRequest'];
+			404: components['responses']['NotFound'];
+		};
+	};
+	clearDoneItems: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				listId: components['parameters']['ListId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Removed */
 			204: {
 				headers: {
 					[name: string]: unknown;

@@ -414,6 +414,24 @@ func (e HelperStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListKind.
+const (
+	Checklist ListKind = "checklist"
+	Table     ListKind = "table"
+)
+
+// Valid indicates whether the value is a known member of the ListKind enum.
+func (e ListKind) Valid() bool {
+	switch e {
+	case Checklist:
+		return true
+	case Table:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Locale.
 const (
 	De Locale = "de"
@@ -1181,11 +1199,24 @@ type ListDetail struct {
 	Rows     []ListRow `json:"rows"`
 }
 
+// ListItemPatch defines model for ListItemPatch.
+type ListItemPatch struct {
+	Done  *bool   `json:"done,omitempty"`
+	Title *string `json:"title,omitempty"`
+}
+
+// ListKind table: rows with columns, what helpers save to (the default).
+// checklist: items you add, tick off and remove (to-dos, shopping).
+type ListKind string
+
 // ListRow defines model for ListRow.
 type ListRow struct {
 	CreatedAt time.Time              `json:"created_at"`
 	Data      map[string]interface{} `json:"data"`
-	Id        openapi_types.UUID     `json:"id"`
+
+	// Done Checklists only. The item is ticked
+	Done *bool              `json:"done,omitempty"`
+	Id   openapi_types.UUID `json:"id"`
 }
 
 // ListRowsAdded defines model for ListRowsAdded.
@@ -1201,8 +1232,15 @@ type ListRowsAdded struct {
 type ListSummary struct {
 	CreatedAt time.Time          `json:"created_at"`
 	Id        openapi_types.UUID `json:"id"`
-	Name      string             `json:"name"`
-	Rows      int                `json:"rows"`
+
+	// Kind table: rows with columns, what helpers save to (the default).
+	// checklist: items you add, tick off and remove (to-dos, shopping).
+	Kind ListKind `json:"kind"`
+	Name string   `json:"name"`
+
+	// Open Checklists only. Items not ticked yet
+	Open *int `json:"open,omitempty"`
+	Rows int  `json:"rows"`
 
 	// ShareToken Set while the read-only share link is on
 	ShareToken *string   `json:"share_token,omitempty"`
@@ -1242,7 +1280,15 @@ type NewHelper struct {
 
 // NewList defines model for NewList.
 type NewList struct {
-	Name string `json:"name"`
+	// Kind table: rows with columns, what helpers save to (the default).
+	// checklist: items you add, tick off and remove (to-dos, shopping).
+	Kind *ListKind `json:"kind,omitempty"`
+	Name string    `json:"name"`
+}
+
+// NewListItem defines model for NewListItem.
+type NewListItem struct {
+	Title string `json:"title"`
 }
 
 // NewPlace defines model for NewPlace.
@@ -1398,7 +1444,11 @@ type SetupQuestionKind string
 // SharedList defines model for SharedList.
 type SharedList struct {
 	Columns []ListColumn `json:"columns"`
-	Name    string       `json:"name"`
+
+	// Kind table: rows with columns, what helpers save to (the default).
+	// checklist: items you add, tick off and remove (to-dos, shopping).
+	Kind ListKind `json:"kind"`
+	Name string   `json:"name"`
 
 	// Rows At most 2000 rows, newest first
 	Rows []ListRow `json:"rows"`
@@ -1817,8 +1867,14 @@ type TestHelperStackJSONRequestBody = TestStack
 // UpdateListJSONRequestBody defines body for UpdateList for application/json ContentType.
 type UpdateListJSONRequestBody = NewList
 
+// AddListItemJSONRequestBody defines body for AddListItem for application/json ContentType.
+type AddListItemJSONRequestBody = NewListItem
+
 // AddListRowsJSONRequestBody defines body for AddListRows for application/json ContentType.
 type AddListRowsJSONRequestBody = AddListRows
+
+// UpdateListItemJSONRequestBody defines body for UpdateListItem for application/json ContentType.
+type UpdateListItemJSONRequestBody = ListItemPatch
 
 // SavePushSubscriptionJSONRequestBody defines body for SavePushSubscription for application/json ContentType.
 type SavePushSubscriptionJSONRequestBody = PushSubscription
@@ -2216,6 +2272,25 @@ type ClientInterface interface {
 	// Corresponds with GET /lists/{listId}/csv (the `ExportList` operationId).
 	ExportList(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ClearDoneItems Remove the ticked items of a checklist
+	//
+	// Corresponds with DELETE /lists/{listId}/done (the `ClearDoneItems` operationId).
+	ClearDoneItems(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddListItemWithBody Add an item to a checklist
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+	AddListItemWithBody(ctx context.Context, listId ListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddListItem Add an item to a checklist
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+	AddListItem(ctx context.Context, listId ListId, body AddListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// EmptyList Delete all rows of a list (owner only). The list stays, and so do the helpers that use it
 	//
 	// Corresponds with DELETE /lists/{listId}/rows (the `EmptyList` operationId).
@@ -2239,6 +2314,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /lists/{listId}/rows/{rowId} (the `DeleteListRow` operationId).
 	DeleteListRow(ctx context.Context, listId ListId, rowId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateListItemWithBody Tick or untick a checklist item, or change its text
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+	UpdateListItemWithBody(ctx context.Context, listId ListId, rowId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateListItem Tick or untick a checklist item, or change its text
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+	UpdateListItem(ctx context.Context, listId ListId, rowId openapi_types.UUID, body UpdateListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UnshareList Turn the share link off; the old link stops working (owner only)
 	//
@@ -2993,6 +3082,55 @@ func (c *Client) ExportList(ctx context.Context, listId ListId, reqEditors ...Re
 	return c.Client.Do(req)
 }
 
+// ClearDoneItems Remove the ticked items of a checklist
+//
+// Corresponds with DELETE /lists/{listId}/done (the `ClearDoneItems` operationId).
+func (c *Client) ClearDoneItems(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClearDoneItemsRequest(c.Server, listId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddListItemWithBody Add an item to a checklist
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+func (c *Client) AddListItemWithBody(ctx context.Context, listId ListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddListItemRequestWithBody(c.Server, listId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddListItem Add an item to a checklist
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+func (c *Client) AddListItem(ctx context.Context, listId ListId, body AddListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddListItemRequest(c.Server, listId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // EmptyList Delete all rows of a list (owner only). The list stays, and so do the helpers that use it
 //
 // Corresponds with DELETE /lists/{listId}/rows (the `EmptyList` operationId).
@@ -3047,6 +3185,40 @@ func (c *Client) AddListRows(ctx context.Context, listId ListId, body AddListRow
 // Corresponds with DELETE /lists/{listId}/rows/{rowId} (the `DeleteListRow` operationId).
 func (c *Client) DeleteListRow(ctx context.Context, listId ListId, rowId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteListRowRequest(c.Server, listId, rowId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateListItemWithBody Tick or untick a checklist item, or change its text
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+func (c *Client) UpdateListItemWithBody(ctx context.Context, listId ListId, rowId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateListItemRequestWithBody(c.Server, listId, rowId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateListItem Tick or untick a checklist item, or change its text
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+func (c *Client) UpdateListItem(ctx context.Context, listId ListId, rowId openapi_types.UUID, body UpdateListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateListItemRequest(c.Server, listId, rowId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4634,6 +4806,87 @@ func NewExportListRequest(server string, listId ListId) (*http.Request, error) {
 	return req, nil
 }
 
+// NewClearDoneItemsRequest constructs an http.Request for the ClearDoneItems method
+func NewClearDoneItemsRequest(server string, listId ListId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "listId", listId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/lists/%s/done", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddListItemRequest calls the generic AddListItem builder with application/json body
+func NewAddListItemRequest(server string, listId ListId, body AddListItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddListItemRequestWithBody(server, listId, "application/json", bodyReader)
+}
+
+// NewAddListItemRequestWithBody constructs an http.Request for the AddListItem method, with any body, and a specified content type
+func NewAddListItemRequestWithBody(server string, listId ListId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "listId", listId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/lists/%s/items", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewEmptyListRequest constructs an http.Request for the EmptyList method
 func NewEmptyListRequest(server string, listId ListId) (*http.Request, error) {
 	var err error
@@ -4752,6 +5005,60 @@ func NewDeleteListRowRequest(server string, listId ListId, rowId openapi_types.U
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUpdateListItemRequest calls the generic UpdateListItem builder with application/json body
+func NewUpdateListItemRequest(server string, listId ListId, rowId openapi_types.UUID, body UpdateListItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateListItemRequestWithBody(server, listId, rowId, "application/json", bodyReader)
+}
+
+// NewUpdateListItemRequestWithBody constructs an http.Request for the UpdateListItem method, with any body, and a specified content type
+func NewUpdateListItemRequestWithBody(server string, listId ListId, rowId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "listId", listId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rowId", rowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/lists/%s/rows/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -6297,6 +6604,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /lists/{listId}/csv (the `ExportList` operationId).
 	ExportListWithResponse(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*ExportListResponse, error)
 
+	// ClearDoneItemsWithResponse Remove the ticked items of a checklist
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /lists/{listId}/done (the `ClearDoneItems` operationId).
+	ClearDoneItemsWithResponse(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*ClearDoneItemsResponse, error)
+
+	// AddListItemWithBodyWithResponse Add an item to a checklist
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+	AddListItemWithBodyWithResponse(ctx context.Context, listId ListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddListItemResponse, error)
+
+	// AddListItemWithResponse Add an item to a checklist
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+	AddListItemWithResponse(ctx context.Context, listId ListId, body AddListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddListItemResponse, error)
+
 	// EmptyListWithResponse Delete all rows of a list (owner only). The list stays, and so do the helpers that use it
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -6324,6 +6652,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /lists/{listId}/rows/{rowId} (the `DeleteListRow` operationId).
 	DeleteListRowWithResponse(ctx context.Context, listId ListId, rowId openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteListRowResponse, error)
+
+	// UpdateListItemWithBodyWithResponse Tick or untick a checklist item, or change its text
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+	UpdateListItemWithBodyWithResponse(ctx context.Context, listId ListId, rowId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateListItemResponse, error)
+
+	// UpdateListItemWithResponse Tick or untick a checklist item, or change its text
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+	UpdateListItemWithResponse(ctx context.Context, listId ListId, rowId openapi_types.UUID, body UpdateListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateListItemResponse, error)
 
 	// UnshareListWithResponse Turn the share link off; the old link stops working (owner only)
 	//
@@ -7851,6 +8193,102 @@ func (r ExportListResponse) ContentType() string {
 	return ""
 }
 
+type ClearDoneItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ClearDoneItemsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ClearDoneItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClearDoneItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClearDoneItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClearDoneItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddListItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ListRow
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddListItemResponse) GetJSON201() *ListRow {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddListItemResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddListItemResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r AddListItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddListItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddListItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddListItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type EmptyListResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7989,6 +8427,61 @@ func (r DeleteListRowResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteListRowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateListItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListRow
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateListItemResponse) GetJSON200() *ListRow {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateListItemResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateListItemResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateListItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateListItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateListItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateListItemResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10167,6 +10660,45 @@ func (c *ClientWithResponses) ExportListWithResponse(ctx context.Context, listId
 	return ParseExportListResponse(rsp)
 }
 
+// ClearDoneItemsWithResponse Remove the ticked items of a checklist
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /lists/{listId}/done (the `ClearDoneItems` operationId).
+func (c *ClientWithResponses) ClearDoneItemsWithResponse(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*ClearDoneItemsResponse, error) {
+	rsp, err := c.ClearDoneItems(ctx, listId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearDoneItemsResponse(rsp)
+}
+
+// AddListItemWithBodyWithResponse Add an item to a checklist
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+func (c *ClientWithResponses) AddListItemWithBodyWithResponse(ctx context.Context, listId ListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddListItemResponse, error) {
+	rsp, err := c.AddListItemWithBody(ctx, listId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddListItemResponse(rsp)
+}
+
+// AddListItemWithResponse Add an item to a checklist
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /lists/{listId}/items (the `AddListItem` operationId).
+func (c *ClientWithResponses) AddListItemWithResponse(ctx context.Context, listId ListId, body AddListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddListItemResponse, error) {
+	rsp, err := c.AddListItem(ctx, listId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddListItemResponse(rsp)
+}
+
 // EmptyListWithResponse Delete all rows of a list (owner only). The list stays, and so do the helpers that use it
 //
 // Returns a wrapper object for the known response body format(s).
@@ -10217,6 +10749,32 @@ func (c *ClientWithResponses) DeleteListRowWithResponse(ctx context.Context, lis
 		return nil, err
 	}
 	return ParseDeleteListRowResponse(rsp)
+}
+
+// UpdateListItemWithBodyWithResponse Tick or untick a checklist item, or change its text
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+func (c *ClientWithResponses) UpdateListItemWithBodyWithResponse(ctx context.Context, listId ListId, rowId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateListItemResponse, error) {
+	rsp, err := c.UpdateListItemWithBody(ctx, listId, rowId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateListItemResponse(rsp)
+}
+
+// UpdateListItemWithResponse Tick or untick a checklist item, or change its text
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /lists/{listId}/rows/{rowId} (the `UpdateListItem` operationId).
+func (c *ClientWithResponses) UpdateListItemWithResponse(ctx context.Context, listId ListId, rowId openapi_types.UUID, body UpdateListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateListItemResponse, error) {
+	rsp, err := c.UpdateListItem(ctx, listId, rowId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateListItemResponse(rsp)
 }
 
 // UnshareListWithResponse Turn the share link off; the old link stops working (owner only)
@@ -11699,6 +12257,75 @@ func ParseExportListResponse(rsp *http.Response) (*ExportListResponse, error) {
 	return response, nil
 }
 
+// ParseClearDoneItemsResponse parses an HTTP response from a ClearDoneItemsWithResponse call
+func ParseClearDoneItemsResponse(rsp *http.Response) (*ClearDoneItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClearDoneItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddListItemResponse parses an HTTP response from a AddListItemWithResponse call
+func ParseAddListItemResponse(rsp *http.Response) (*AddListItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddListItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ListRow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseEmptyListResponse parses an HTTP response from a EmptyListWithResponse call
 func ParseEmptyListResponse(rsp *http.Response) (*EmptyListResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -11791,6 +12418,46 @@ func ParseDeleteListRowResponse(rsp *http.Response) (*DeleteListRowResponse, err
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateListItemResponse parses an HTTP response from a UpdateListItemWithResponse call
+func ParseUpdateListItemResponse(rsp *http.Response) (*UpdateListItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateListItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListRow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
@@ -13210,6 +13877,12 @@ type ServerInterface interface {
 	// ExportList All rows as a CSV file (UTF-8, comma separated, header row)
 	// (GET /lists/{listId}/csv)
 	ExportList(w http.ResponseWriter, r *http.Request, listId ListId)
+	// ClearDoneItems Remove the ticked items of a checklist
+	// (DELETE /lists/{listId}/done)
+	ClearDoneItems(w http.ResponseWriter, r *http.Request, listId ListId)
+	// AddListItem Add an item to a checklist
+	// (POST /lists/{listId}/items)
+	AddListItem(w http.ResponseWriter, r *http.Request, listId ListId)
 	// EmptyList Delete all rows of a list (owner only). The list stays, and so do the helpers that use it
 	// (DELETE /lists/{listId}/rows)
 	EmptyList(w http.ResponseWriter, r *http.Request, listId ListId)
@@ -13219,6 +13892,9 @@ type ServerInterface interface {
 	// DeleteListRow Delete one row
 	// (DELETE /lists/{listId}/rows/{rowId})
 	DeleteListRow(w http.ResponseWriter, r *http.Request, listId ListId, rowId openapi_types.UUID)
+	// UpdateListItem Tick or untick a checklist item, or change its text
+	// (PATCH /lists/{listId}/rows/{rowId})
+	UpdateListItem(w http.ResponseWriter, r *http.Request, listId ListId, rowId openapi_types.UUID)
 	// UnshareList Turn the share link off; the old link stops working (owner only)
 	// (DELETE /lists/{listId}/share)
 	UnshareList(w http.ResponseWriter, r *http.Request, listId ListId)
@@ -13885,6 +14561,58 @@ func (siw *ServerInterfaceWrapper) ExportList(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ClearDoneItems operation middleware
+func (siw *ServerInterfaceWrapper) ClearDoneItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "listId" -------------
+	var listId ListId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "listId", r.PathValue("listId"), &listId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "listId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearDoneItems(w, r, listId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddListItem operation middleware
+func (siw *ServerInterfaceWrapper) AddListItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "listId" -------------
+	var listId ListId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "listId", r.PathValue("listId"), &listId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "listId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddListItem(w, r, listId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // EmptyList operation middleware
 func (siw *ServerInterfaceWrapper) EmptyList(w http.ResponseWriter, r *http.Request) {
 
@@ -13963,6 +14691,41 @@ func (siw *ServerInterfaceWrapper) DeleteListRow(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteListRow(w, r, listId, rowId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateListItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateListItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "listId" -------------
+	var listId ListId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "listId", r.PathValue("listId"), &listId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "listId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rowId" -------------
+	var rowId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rowId", r.PathValue("rowId"), &rowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateListItem(w, r, listId, rowId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14941,6 +15704,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lists/{listId}/rows", wrapper.EmptyList)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lists/{listId}/rows", wrapper.AddListRows)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lists/{listId}/rows/{rowId}", wrapper.DeleteListRow)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/lists/{listId}/rows/{rowId}", wrapper.UpdateListItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lists/{listId}/items", wrapper.AddListItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lists/{listId}/done", wrapper.ClearDoneItems)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lists/{listId}/csv", wrapper.ExportList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lists/{listId}/zip", wrapper.ExportListZip)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lists/{listId}/share", wrapper.UnshareList)
@@ -16166,6 +16932,87 @@ func (response ExportList404JSONResponse) VisitExportListResponse(w http.Respons
 	return err
 }
 
+type ClearDoneItemsRequestObject struct {
+	ListId ListId `json:"listId"`
+}
+
+type ClearDoneItemsResponseObject interface {
+	VisitClearDoneItemsResponse(w http.ResponseWriter) error
+}
+
+type ClearDoneItems204Response struct {
+}
+
+func (response ClearDoneItems204Response) VisitClearDoneItemsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ClearDoneItems404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ClearDoneItems404JSONResponse) VisitClearDoneItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddListItemRequestObject struct {
+	ListId ListId `json:"listId"`
+	Body   *AddListItemJSONRequestBody
+}
+
+type AddListItemResponseObject interface {
+	VisitAddListItemResponse(w http.ResponseWriter) error
+}
+
+type AddListItem201JSONResponse ListRow
+
+func (response AddListItem201JSONResponse) VisitAddListItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddListItem400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AddListItem400JSONResponse) VisitAddListItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddListItem404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AddListItem404JSONResponse) VisitAddListItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type EmptyListRequestObject struct {
 	ListId ListId `json:"listId"`
 }
@@ -16281,6 +17128,58 @@ func (response DeleteListRow204Response) VisitDeleteListRowResponse(w http.Respo
 type DeleteListRow404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response DeleteListRow404JSONResponse) VisitDeleteListRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateListItemRequestObject struct {
+	ListId ListId             `json:"listId"`
+	RowId  openapi_types.UUID `json:"rowId"`
+	Body   *UpdateListItemJSONRequestBody
+}
+
+type UpdateListItemResponseObject interface {
+	VisitUpdateListItemResponse(w http.ResponseWriter) error
+}
+
+type UpdateListItem200JSONResponse ListRow
+
+func (response UpdateListItem200JSONResponse) VisitUpdateListItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateListItem400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateListItem400JSONResponse) VisitUpdateListItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateListItem404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateListItem404JSONResponse) VisitUpdateListItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -18114,6 +19013,12 @@ type StrictServerInterface interface {
 	// ExportList All rows as a CSV file (UTF-8, comma separated, header row)
 	// (GET /lists/{listId}/csv)
 	ExportList(ctx context.Context, request ExportListRequestObject) (ExportListResponseObject, error)
+	// ClearDoneItems Remove the ticked items of a checklist
+	// (DELETE /lists/{listId}/done)
+	ClearDoneItems(ctx context.Context, request ClearDoneItemsRequestObject) (ClearDoneItemsResponseObject, error)
+	// AddListItem Add an item to a checklist
+	// (POST /lists/{listId}/items)
+	AddListItem(ctx context.Context, request AddListItemRequestObject) (AddListItemResponseObject, error)
 	// EmptyList Delete all rows of a list (owner only). The list stays, and so do the helpers that use it
 	// (DELETE /lists/{listId}/rows)
 	EmptyList(ctx context.Context, request EmptyListRequestObject) (EmptyListResponseObject, error)
@@ -18123,6 +19028,9 @@ type StrictServerInterface interface {
 	// DeleteListRow Delete one row
 	// (DELETE /lists/{listId}/rows/{rowId})
 	DeleteListRow(ctx context.Context, request DeleteListRowRequestObject) (DeleteListRowResponseObject, error)
+	// UpdateListItem Tick or untick a checklist item, or change its text
+	// (PATCH /lists/{listId}/rows/{rowId})
+	UpdateListItem(ctx context.Context, request UpdateListItemRequestObject) (UpdateListItemResponseObject, error)
 	// UnshareList Turn the share link off; the old link stops working (owner only)
 	// (DELETE /lists/{listId}/share)
 	UnshareList(ctx context.Context, request UnshareListRequestObject) (UnshareListResponseObject, error)
@@ -18855,6 +19763,65 @@ func (sh *strictHandler) ExportList(w http.ResponseWriter, r *http.Request, list
 	}
 }
 
+// ClearDoneItems operation middleware
+func (sh *strictHandler) ClearDoneItems(w http.ResponseWriter, r *http.Request, listId ListId) {
+	var request ClearDoneItemsRequestObject
+
+	request.ListId = listId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ClearDoneItems(ctx, request.(ClearDoneItemsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClearDoneItems")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClearDoneItemsResponseObject); ok {
+		if err := validResponse.VisitClearDoneItemsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddListItem operation middleware
+func (sh *strictHandler) AddListItem(w http.ResponseWriter, r *http.Request, listId ListId) {
+	var request AddListItemRequestObject
+
+	request.ListId = listId
+
+	var body AddListItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddListItem(ctx, request.(AddListItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddListItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddListItemResponseObject); ok {
+		if err := validResponse.VisitAddListItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // EmptyList operation middleware
 func (sh *strictHandler) EmptyList(w http.ResponseWriter, r *http.Request, listId ListId) {
 	var request EmptyListRequestObject
@@ -18934,6 +19901,40 @@ func (sh *strictHandler) DeleteListRow(w http.ResponseWriter, r *http.Request, l
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteListRowResponseObject); ok {
 		if err := validResponse.VisitDeleteListRowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateListItem operation middleware
+func (sh *strictHandler) UpdateListItem(w http.ResponseWriter, r *http.Request, listId ListId, rowId openapi_types.UUID) {
+	var request UpdateListItemRequestObject
+
+	request.ListId = listId
+	request.RowId = rowId
+
+	var body UpdateListItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateListItem(ctx, request.(UpdateListItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateListItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateListItemResponseObject); ok {
+		if err := validResponse.VisitUpdateListItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

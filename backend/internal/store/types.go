@@ -257,10 +257,13 @@ type FeedCardPatch struct {
 }
 
 type List struct {
-	ID          string           `json:"id"`
-	WorkspaceID string           `json:"workspace_id"`
-	UserID      string           `json:"user_id"`
-	Name        string           `json:"name"`
+	ID          string `json:"id"`
+	WorkspaceID string `json:"workspace_id"`
+	UserID      string `json:"user_id"`
+	Name        string `json:"name"`
+	// Kind: "table" (rows with columns, what helpers save to) or
+	// "checklist" (items you tick off). Empty means table.
+	Kind        string           `json:"kind,omitzero"`
 	Columns     []map[string]any `json:"columns,omitzero"`
 	DedupeField *string          `json:"dedupe_field,omitempty"`
 	ShareToken  *string          `json:"share_token,omitempty"`
@@ -282,7 +285,18 @@ type ListRow struct {
 	Data        map[string]any `json:"data,omitzero"`
 	DedupeKey   *string        `json:"dedupe_key,omitempty"`
 	SourceRunID *string        `json:"source_run_id,omitempty"`
-	CreatedAt   time.Time      `json:"created_at,omitzero"`
+	// DoneAt: when a checklist item was ticked; nil = still to do.
+	DoneAt    *time.Time `json:"done_at,omitempty"`
+	CreatedAt time.Time  `json:"created_at,omitzero"`
+}
+
+// ListChecklist is the kind of a list whose rows are items to tick off.
+const ListChecklist = "checklist"
+
+// ListRowPatch changes a row: a checklist item's text, or whether it's done.
+type ListRowPatch struct {
+	Data   *map[string]any      `json:"data,omitempty"`
+	DoneAt *Nullable[time.Time] `json:"done_at,omitempty"`
 }
 
 type UsageEntry struct {

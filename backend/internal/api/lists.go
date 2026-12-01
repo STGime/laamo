@@ -35,6 +35,9 @@ const (
 	maxListsPerSpace  = 50
 	shareTokenBytes   = 24 // 32 characters
 	maxListNameRunes  = 80
+	maxChecklistItems = 500
+	maxItemRunes      = 300
+	itemTitle         = "title" // the field a checklist item's text is in
 	listNameRuleShort = "a list name is 1 to 80 characters"
 )
 
@@ -54,9 +57,30 @@ func (s *Server) list(ctx context.Context, id string) (store.List, store.Member,
 }
 
 func (s *Server) listOut(ctx context.Context, l store.List) (ListSummary, error) {
-	n, err := s.store.CountListRows(ctx, l.ID)
-	return ListSummary{Id: uuid(l.ID), Name: l.Name, Rows: n, ShareToken: l.ShareToken,
-		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}, err
+	out := ListSummary{Id: uuid(l.ID), Name: l.Name, Kind: listKind(l), ShareToken: l.ShareToken,
+		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
+	if l.Kind != store.ListChecklist {
+		n, err := s.store.CountListRows(ctx, l.ID)
+		out.Rows = n
+		return out, err
+	}
+	// A checklist says how much is still to do.
+	rows, err := s.store.ListRows(ctx, l.ID, 0)
+	open := 0
+	for _, r := range rows {
+		if r.DoneAt == nil {
+			open++
+		}
+	}
+	out.Rows, out.Open = len(rows), &open
+	return out, err
+}
+
+func listKind(l store.List) ListKind {
+	if l.Kind == store.ListChecklist {
+		return Checklist
+	}
+	return Table
 }
 
 func (s *Server) ListLists(ctx context.Context, req ListListsRequestObject) (ListListsResponseObject, error) {
@@ -111,6 +135,10 @@ func (s *Server) CreateList(ctx context.Context, req CreateListRequestObject) (C
 		return nil, err
 	}
 	l := store.List{WorkspaceID: m.WorkspaceID, UserID: w.UserID, Name: name}
+	if req.Body.Kind != nil && *req.Body.Kind == Checklist {
+		l.Kind = store.ListChecklist
+		l.Columns = []map[string]any{{"key": itemTitle}}
+	}
 	if err := s.store.CreateList(ctx, &l); errors.Is(err, store.ErrConflict) {
 		return CreateList409JSONResponse{ConflictJSONResponse(apiErr(ErrorCodeConflict, "you have a list with that name"))}, nil
 	} else if err != nil {
@@ -138,7 +166,11 @@ func (s *Server) GetList(ctx context.Context, req GetListRequestObject) (GetList
 	if q := strings.ToLower(strings.TrimSpace(deref(req.Params.Q))); q != "" {
 		rows = slices.DeleteFunc(rows, func(r store.ListRow) bool { return !rowHas(r, q) })
 	}
-	sortRows(rows, deref(req.Params.Sort), req.Params.Order == nil || *req.Params.Order == Desc)
+	if l.Kind == store.ListChecklist && req.Params.Sort == nil {
+		sortItems(rows)
+	} else {
+		sortRows(rows, deref(req.Params.Sort), req.Params.Order == nil || *req.Params.Order == Desc)
+	}
 	lo, err := s.listOut(ctx, l)
 	if err != nil {
 		return nil, err
@@ -605,7 +637,10 @@ func (s *Server) GetSharedList(ctx context.Context, req GetSharedListRequestObje
 	if err != nil {
 		return nil, err
 	}
-	return GetSharedList200JSONResponse{Name: l.Name, Columns: columnsOut(l), Rows: rowsOut(rows)}, nil
+	if l.Kind == store.ListChecklist {
+		sortItems(rows)
+	}
+	return GetSharedList200JSONResponse{Name: l.Name, Kind: listKind(l), Columns: columnsOut(l), Rows: rowsOut(rows)}, nil
 }
 
 func columnKeys(l store.List) []string {
@@ -635,6 +670,9 @@ func rowsOut(rows []store.ListRow) []ListRow {
 			data = map[string]any{}
 		}
 		out[i] = ListRow{Id: uuid(r.ID), Data: data, CreatedAt: r.CreatedAt}
+		if r.DoneAt != nil {
+			out[i].Done = new(true)
+		}
 	}
 	return out
 }
@@ -784,4 +822,136 @@ func (s *Server) GetImage(ctx context.Context, req GetImageRequestObject) (GetIm
 	}
 	return GetImage200ImagejpegResponse{Body: bytes.NewReader(data), ContentLength: int64(len(data)),
 		Headers: GetImage200ResponseHeaders{CacheControl: new("private, max-age=86400")}}, nil
+}
+
+// ---- checklists ----
+//
+// A checklist is a list whose rows are items: a text in data.title, ticked
+// when done_at is set. Members add, tick, change and remove items. Helpers
+// can save to one like to any list (the card's title becomes the item) and
+// read from one.
+
+// sortItems puts what's still to do first, in the order it was added, then
+// the ticked items, the last ticked first.
+func sortItems(rows []store.ListRow) {
+	slices.SortStableFunc(rows, func(a, b store.ListRow) int {
+		switch {
+		case a.DoneAt == nil && b.DoneAt == nil:
+			return a.CreatedAt.Compare(b.CreatedAt)
+		case a.DoneAt == nil:
+			return -1
+		case b.DoneAt == nil:
+			return 1
+		}
+		return b.DoneAt.Compare(*a.DoneAt)
+	})
+}
+
+func itemText(t string) (string, bool) {
+	t = strings.Join(strings.Fields(t), " ")
+	n := utf8.RuneCountInString(t)
+	return t, n >= 1 && n <= maxItemRunes
+}
+
+var notAChecklist = apiErr(ErrorCodeBadRequest, "this list is not a checklist")
+
+func (s *Server) AddListItem(ctx context.Context, req AddListItemRequestObject) (AddListItemResponseObject, error) {
+	l, _, ok, err := s.list(ctx, req.ListId.String())
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return AddListItem404JSONResponse{NotFoundJSONResponse(listNotFound)}, nil
+	}
+	bad := func(msg string) (AddListItemResponseObject, error) {
+		return AddListItem400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, msg))}, nil
+	}
+	if l.Kind != store.ListChecklist {
+		return AddListItem400JSONResponse{BadRequestJSONResponse(notAChecklist)}, nil
+	}
+	title, ok := itemText(req.Body.Title)
+	if !ok {
+		return bad(fmt.Sprintf("an item is 1 to %d characters", maxItemRunes))
+	}
+	if n, err := s.store.CountListRows(ctx, l.ID); err != nil {
+		return nil, err
+	} else if n >= maxChecklistItems {
+		return bad(fmt.Sprintf("a checklist has at most %d items; remove the ticked ones", maxChecklistItems))
+	}
+	r := store.ListRow{WorkspaceID: l.WorkspaceID, UserID: l.UserID, ListID: l.ID, Data: map[string]any{itemTitle: title}}
+	if err := s.store.AddListRow(ctx, &r); err != nil {
+		return nil, err
+	}
+	return AddListItem201JSONResponse(rowsOut([]store.ListRow{r})[0]), nil
+}
+
+func (s *Server) UpdateListItem(ctx context.Context, req UpdateListItemRequestObject) (UpdateListItemResponseObject, error) {
+	l, _, ok, err := s.list(ctx, req.ListId.String())
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return UpdateListItem404JSONResponse{NotFoundJSONResponse(listNotFound)}, nil
+	}
+	if l.Kind != store.ListChecklist {
+		return UpdateListItem400JSONResponse{BadRequestJSONResponse(notAChecklist)}, nil
+	}
+	r, err := s.store.GetListRow(ctx, req.RowId.String())
+	if errors.Is(err, store.ErrNotFound) || (err == nil && r.ListID != l.ID) {
+		return UpdateListItem404JSONResponse{NotFoundJSONResponse(apiErr(ErrorCodeNotFound, "item not found"))}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p store.ListRowPatch
+	if req.Body.Title != nil {
+		title, ok := itemText(*req.Body.Title)
+		if !ok {
+			return UpdateListItem400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest,
+				fmt.Sprintf("an item is 1 to %d characters", maxItemRunes)))}, nil
+		}
+		// Keep what else the row holds (a helper may have saved more).
+		data := maps.Clone(r.Data)
+		if data == nil {
+			data = map[string]any{}
+		}
+		data[itemTitle] = title
+		p.Data = &data
+	}
+	switch {
+	case req.Body.Done == nil:
+	case *req.Body.Done && r.DoneAt == nil:
+		p.DoneAt = store.Set(time.Now().UTC())
+	case !*req.Body.Done && r.DoneAt != nil:
+		p.DoneAt = store.Null[time.Time]()
+	}
+	if p.Data != nil || p.DoneAt != nil {
+		if r, err = s.store.UpdateListRow(ctx, r.ID, p); err != nil {
+			return nil, err
+		}
+	}
+	return UpdateListItem200JSONResponse(rowsOut([]store.ListRow{r})[0]), nil
+}
+
+func (s *Server) ClearDoneItems(ctx context.Context, req ClearDoneItemsRequestObject) (ClearDoneItemsResponseObject, error) {
+	l, _, ok, err := s.list(ctx, req.ListId.String())
+	if err != nil {
+		return nil, err
+	}
+	if !ok || l.Kind != store.ListChecklist {
+		return ClearDoneItems404JSONResponse{NotFoundJSONResponse(listNotFound)}, nil
+	}
+	rows, err := s.store.ListRows(ctx, l.ID, 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if r.DoneAt == nil {
+			continue
+		}
+		if err := s.store.DeleteListRow(ctx, r.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+	}
+	return ClearDoneItems204Response{}, nil
 }
