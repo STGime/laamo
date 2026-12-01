@@ -362,13 +362,14 @@ func TestSafetyStop(t *testing.T) {
 		}
 	})
 	t.Run("cost limit", func(t *testing.T) {
-		e := newEnv(t, morningBriefing(), func(s *catalog.Stack) { s.Limits = &catalog.Limits{MaxCostEUR: new(0.0015)} })
+		e := newEnv(t, morningBriefing(), func(s *catalog.Stack) { s.Limits = &catalog.Limits{MaxCredits: new(1.5)} })
 		r := e.run(e.start("manual", false))
 		// search costs 0.001, summarize 0.002 → over the limit inside summarize.
 		if r.Status != store.RunStopped || e.calls.get("do.chat") != 0 {
 			t.Fatalf("run: %s, chat %d", r.Status, e.calls.get("do.chat"))
 		}
-		if f := e.feed(r.ID); !strings.Contains(*f[0].Body, "€0.00") && !strings.Contains(*f[0].Body, "cost") {
+		// The limit is said in credits, never in money.
+		if f := e.feed(r.ID); !strings.Contains(*f[0].Body, "1.5 credits") || strings.Contains(*f[0].Body, "€") {
 			t.Fatalf("feed: %s", *f[0].Body)
 		}
 	})

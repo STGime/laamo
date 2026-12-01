@@ -2114,7 +2114,7 @@ components:
           enum: [included, byok]
         allowance_credits:
           type: number
-          description: Included credits per month (1 credit ≈ €0.001 of AI)
+          description: Included credits per month
         credits_left:
           type: number
     ShelfTemplate:
@@ -2431,7 +2431,7 @@ components:
             $ref: '#/components/schemas/StepProgress'
     RunSummary:
       type: object
-      required: [id, status, trigger_type, test, created_at, cost_eur]
+      required: [id, status, trigger_type, test, created_at, credits]
       properties:
         id:
           type: string
@@ -2449,8 +2449,9 @@ components:
         finished_at:
           type: string
           format: date-time
-        cost_eur:
-          type: number
+        credits:
+          type: integer
+          description: Whole credits the run used (at least 1 once it used anything). What a credit costs is never sent.
         cards_out:
           type: integer
           description: Cards the run ended with (its last finished brick), once it is done

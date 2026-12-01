@@ -833,7 +833,7 @@ type AddListRows struct {
 
 // BrainMeter defines model for BrainMeter.
 type BrainMeter struct {
-	// AllowanceCredits Included credits per month (1 credit ≈ €0.001 of AI)
+	// AllowanceCredits Included credits per month
 	AllowanceCredits float32        `json:"allowance_credits"`
 	CreditsLeft      float32        `json:"credits_left"`
 	Mode             BrainMeterMode `json:"mode"`
@@ -1311,9 +1311,11 @@ type RunStarted struct {
 // RunSummary defines model for RunSummary.
 type RunSummary struct {
 	// CardsOut Cards the run ended with (its last finished brick), once it is done
-	CardsOut    *int               `json:"cards_out,omitempty"`
-	CostEur     float32            `json:"cost_eur"`
-	CreatedAt   time.Time          `json:"created_at"`
+	CardsOut  *int      `json:"cards_out,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Credits Whole credits the run used (at least 1 once it used anything). What a credit costs is never sent.
+	Credits     int                `json:"credits"`
 	FinishedAt  *time.Time         `json:"finished_at,omitempty"`
 	Id          openapi_types.UUID `json:"id"`
 	Status      RunSummaryStatus   `json:"status"`

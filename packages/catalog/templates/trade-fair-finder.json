@@ -110,7 +110,7 @@
     "limits": {
       "max_cards": 30,
       "max_external_emails": 0,
-      "max_cost_eur": 0.3
+      "max_credits": 300
     }
   },
   "required": {

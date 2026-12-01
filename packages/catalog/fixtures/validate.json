@@ -821,7 +821,7 @@
           "type": "ask.stop",
           "config": {
             "max_cards": 20,
-            "max_cost_eur": 0.25
+            "max_credits": 250
           }
         }
       ]

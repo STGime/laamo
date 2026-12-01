@@ -302,8 +302,8 @@ func (e *Engine) Execute(ctx context.Context, runID string) error {
 		if rc.Limits.MaxCostEUR > 0 && rc.Cost() >= rc.Limits.MaxCostEUR {
 			e.finish(ctx, &r, rc, outcome{status: store.RunStopped, err: ErrLimit,
 				problem: pick(ws.Locale == "de",
-					fmt.Sprintf("Stopped: this run reached its cost limit of €%.2f.", rc.Limits.MaxCostEUR),
-					fmt.Sprintf("Gestoppt: Dieser Lauf hat seine Kostengrenze von %.2f € erreicht.", rc.Limits.MaxCostEUR))})
+					fmt.Sprintf("Stopped: this run reached its limit of %s credits.", creditsOf(rc.Limits.MaxCostEUR)),
+					fmt.Sprintf("Gestoppt: Dieser Lauf hat seine Grenze von %s Credits erreicht.", creditsOf(rc.Limits.MaxCostEUR)))})
 			return nil
 		}
 
@@ -531,8 +531,8 @@ func limitsFor(st catalog.Stack) Limits {
 		if st.Limits.MaxExternalEmails != nil {
 			l.MaxExternalEmails = *st.Limits.MaxExternalEmails
 		}
-		if st.Limits.MaxCostEUR != nil {
-			l.MaxCostEUR = *st.Limits.MaxCostEUR
+		if st.Limits.MaxCredits != nil {
+			l.MaxCostEUR = *st.Limits.MaxCredits * llm.CreditEUR
 		}
 	}
 	for _, sb := range st.Bricks {
@@ -546,8 +546,8 @@ func limitsFor(st catalog.Stack) Limits {
 		if _, ok := c["max_emails"]; ok {
 			l.MaxExternalEmails = min(l.MaxExternalEmails, c.Int("max_emails"))
 		}
-		if f := c.Float("max_cost_eur"); f > 0 {
-			l.MaxCostEUR = min(l.MaxCostEUR, f)
+		if f := c.Float("max_credits"); f > 0 {
+			l.MaxCostEUR = min(l.MaxCostEUR, f*llm.CreditEUR)
 		}
 	}
 	return l

@@ -298,8 +298,8 @@ function validateLimits(l: Stack['limits']): Issue[] {
 	if (l.max_cards !== undefined && (l.max_cards < 1 || l.max_cards > 500)) bad('max_cards', 'max_cards must be between 1 and 500');
 	if (l.max_external_emails !== undefined && (l.max_external_emails < 0 || l.max_external_emails > 100))
 		bad('max_external_emails', 'max_external_emails must be between 0 and 100');
-	if (l.max_cost_eur !== undefined && (l.max_cost_eur <= 0 || l.max_cost_eur > 10))
-		bad('max_cost_eur', 'max_cost_eur must be above 0 and at most 10');
+	if (l.max_credits !== undefined && (l.max_credits <= 0 || l.max_credits > 10000))
+		bad('max_credits', 'max_credits must be above 0 and at most 10000');
 	return out;
 }
 
