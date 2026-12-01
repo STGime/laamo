@@ -168,6 +168,7 @@ export const en = {
 	'feed.check.saveTitle.one': 'Keep this in “{name}”?',
 	'feed.check.save': 'Save',
 	'feed.check.dontSave': 'Don’t save',
+	'feed.check.saveTo': 'Save to “{name}”',
 	'feed.check.more': 'and {n} more',
 	'feed.check.more.one': 'and 1 more',
 	'feed.check.approveAll': 'Approve all',
