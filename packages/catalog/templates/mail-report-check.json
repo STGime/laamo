@@ -76,7 +76,7 @@
     "limits": {
       "max_cards": 5,
       "max_external_emails": 0,
-      "max_cost_eur": 0.05
+      "max_credits": 50
     }
   },
   "required": {

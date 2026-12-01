@@ -317,7 +317,7 @@ func (s *Service) run(ctx context.Context, in Input) (Result, float64, error) {
 	if stack.Limits == nil {
 		stack.Limits = &catalog.Limits{}
 	}
-	stack.Limits.MaxCostEUR = &s.Limits.RunEUR
+	stack.Limits.MaxCredits = new(s.Limits.RunEUR / llm.CreditEUR)
 	stack.Limits.MaxExternalEmails = new(0)
 	raw, err := json.Marshal(stack)
 	if err != nil {

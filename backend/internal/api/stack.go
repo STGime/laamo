@@ -187,7 +187,14 @@ func (s *Server) foreignRefs(ctx context.Context, cat *catalog.Catalog, st catal
 func (s *Server) stackOut(ctx context.Context, h store.Helper, v store.HelperVersion) (HelperStack, error) {
 	out := HelperStack{Version: v.Version, LastOut: map[string]int{}}
 	out.EmailAddress, out.ForwardAddress = s.emailAddresses(ctx, h.ID)
-	if err := json.Unmarshal(v.Stack, &out.Stack); err != nil {
+	// Through the catalog's reader, so a stack saved before credits goes
+	// out with its limits in credits, not euros.
+	var st catalog.Stack
+	if err := json.Unmarshal(v.Stack, &st); err != nil {
+		return out, err
+	}
+	raw, _ := json.Marshal(st)
+	if err := json.Unmarshal(raw, &out.Stack); err != nil {
 		return out, err
 	}
 	// What each brick gave the last time a run got through.

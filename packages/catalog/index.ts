@@ -140,7 +140,7 @@ export interface StackBrick {
 export interface Stack {
 	schema: 1;
 	bricks: StackBrick[];
-	limits?: { max_cards?: number; max_external_emails?: number; max_cost_eur?: number };
+	limits?: { max_cards?: number; max_external_emails?: number; max_credits?: number };
 	/** About me facts just for this helper ("Just for this helper"). */
 	profile?: Record<string, string>;
 }

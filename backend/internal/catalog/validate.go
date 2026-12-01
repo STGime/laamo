@@ -1,7 +1,9 @@
 package catalog
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/mail"
 	"net/url"
@@ -42,9 +44,53 @@ type StackBrick struct {
 }
 
 type Limits struct {
-	MaxCards          *int     `json:"max_cards,omitempty"`
-	MaxExternalEmails *int     `json:"max_external_emails,omitempty"`
-	MaxCostEUR        *float64 `json:"max_cost_eur,omitempty"`
+	MaxCards          *int `json:"max_cards,omitempty"`
+	MaxExternalEmails *int `json:"max_external_emails,omitempty"`
+	// MaxCredits: what one run may use. Users see credits, never money.
+	MaxCredits *float64 `json:"max_credits,omitempty"`
+}
+
+// creditsPerEUR turns the limit older stacks stored in euros into credits.
+const creditsPerEUR = 1000
+
+// UnmarshalJSON reads a stack and brings one saved before credits up to
+// date: the run limit and the Safety stop setting were in euros
+// (max_cost_eur) and are credits now (max_credits).
+func (s *Stack) UnmarshalJSON(data []byte) error {
+	type plain Stack
+	var in struct {
+		plain
+		Limits *struct {
+			Limits
+			MaxCostEUR *float64 `json:"max_cost_eur"`
+		} `json:"limits"`
+	}
+	if err := json.Unmarshal(data, &in); err != nil {
+		return err
+	}
+	*s = Stack(in.plain)
+	s.Limits = nil
+	if in.Limits != nil {
+		l := in.Limits.Limits
+		if l.MaxCredits == nil && in.Limits.MaxCostEUR != nil {
+			c := math.Round(*in.Limits.MaxCostEUR * creditsPerEUR)
+			l.MaxCredits = &c
+		}
+		s.Limits = &l
+	}
+	for i, b := range s.Bricks {
+		eur, ok := b.Config["max_cost_eur"].(float64)
+		if b.Type != "ask.stop" || !ok {
+			continue
+		}
+		cfg := maps.Clone(b.Config)
+		delete(cfg, "max_cost_eur")
+		if _, has := cfg["max_credits"]; !has {
+			cfg["max_credits"] = math.Round(eur * creditsPerEUR)
+		}
+		s.Bricks[i].Config = cfg
+	}
+	return nil
 }
 
 // Issue levels.
@@ -475,8 +521,8 @@ func validateLimits(l *Limits) []Issue {
 	if l.MaxExternalEmails != nil && (*l.MaxExternalEmails < 0 || *l.MaxExternalEmails > 100) {
 		bad("max_external_emails", "max_external_emails must be between 0 and 100")
 	}
-	if l.MaxCostEUR != nil && (*l.MaxCostEUR <= 0 || *l.MaxCostEUR > 10) {
-		bad("max_cost_eur", "max_cost_eur must be above 0 and at most 10")
+	if l.MaxCredits != nil && (*l.MaxCredits <= 0 || *l.MaxCredits > 10000) {
+		bad("max_credits", "max_credits must be above 0 and at most 10000")
 	}
 	return issues
 }

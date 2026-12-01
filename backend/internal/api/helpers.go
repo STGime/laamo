@@ -13,6 +13,7 @@ import (
 
 	"github.com/STGime/laamo/backend/internal/catalog"
 	"github.com/STGime/laamo/backend/internal/engine"
+	"github.com/STGime/laamo/backend/internal/llm"
 	"github.com/STGime/laamo/backend/internal/mail"
 	"github.com/STGime/laamo/backend/internal/queue"
 	"github.com/STGime/laamo/backend/internal/schedule"
@@ -537,7 +538,7 @@ func (s *Server) GetHelper(ctx context.Context, req GetHelperRequestObject) (Get
 	}
 	for _, r := range runs {
 		rs := RunSummary{Id: uuid(r.ID), Status: RunSummaryStatus(r.Status), TriggerType: r.TriggerType,
-			Test: r.TestMode, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt, CostEur: float32(r.CostEUR)}
+			Test: r.TestMode, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt, Credits: float32(float64(r.CostEUR) / llm.CreditEUR)}
 		if r.Status == store.RunDone {
 			if rs.CardsOut, err = s.cardsOut(ctx, r.ID); err != nil {
 				return nil, err

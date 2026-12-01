@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
+	"strconv"
 	"sync"
 	"time"
 
@@ -130,6 +132,11 @@ type RunContext struct {
 // (empty when the brick has no topics that take turns).
 type Written struct{ Text, Topic string }
 
+// creditsOf says a cost as credits: users see credits, never money.
+func creditsOf(eur float64) string {
+	return strconv.FormatFloat(math.Round(eur/llm.CreditEUR*10)/10, 'f', -1, 64)
+}
+
 // Profile returns an About me fact ("city", "business", …).
 func (rc *RunContext) Profile(key string) (string, bool) {
 	v, ok := rc.Workspace.Profile[key]
@@ -166,7 +173,7 @@ func (rc *RunContext) AddCost(eur float64) error {
 	defer rc.mu.Unlock()
 	rc.costEUR += eur
 	if rc.Limits.MaxCostEUR > 0 && rc.costEUR > rc.Limits.MaxCostEUR {
-		return limitErr("this run cost more than €%.2f", "dieser Lauf hat mehr als %.2f € gekostet", rc.Limits.MaxCostEUR)
+		return limitErr("this run used more than %s credits", "dieser Lauf hat mehr als %s Credits verbraucht", creditsOf(rc.Limits.MaxCostEUR))
 	}
 	return nil
 }

@@ -62,7 +62,7 @@
       },
       { "id": "b5", "type": "do.chat", "config": { "mode": "one" } }
     ],
-    "limits": { "max_cards": 50, "max_external_emails": 0, "max_cost_eur": 0.2 }
+    "limits": { "max_cards": 50, "max_external_emails": 0, "max_credits": 200 }
   },
   "required": {
     "brain": true,

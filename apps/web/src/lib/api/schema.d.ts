@@ -1211,7 +1211,7 @@ export interface components {
 		BrainMeter: {
 			/** @enum {string} */
 			mode: 'included' | 'byok';
-			/** @description Included credits per month (1 credit ≈ €0.001 of AI) */
+			/** @description Included credits per month */
 			allowance_credits: number;
 			credits_left: number;
 		};
@@ -1407,7 +1407,8 @@ export interface components {
 			created_at: string;
 			/** Format: date-time */
 			finished_at?: string;
-			cost_eur: number;
+			/** @description Credits the run used. What a credit costs is never sent. */
+			credits: number;
 			/** @description Cards the run ended with (its last finished brick), once it is done */
 			cards_out?: number;
 		};

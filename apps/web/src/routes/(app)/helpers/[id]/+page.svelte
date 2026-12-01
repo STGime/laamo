@@ -225,6 +225,13 @@
 		busy = false;
 		if (response.ok) goto('/helpers', { replaceState: true });
 	}
+
+	// What a run used, in credits. Money is never shown.
+	function creditsText(n: number): string {
+		if (!(n > 0)) return '';
+		if (n < 1) return ` · ${t('helper.creditsUnder1')}`;
+		return ` · ${t('helper.credits', { n: Math.round(n) })}`;
+	}
 </script>
 
 {#if missing}
@@ -461,7 +468,7 @@
 						<span class="meta"
 							>{r.cards_out != null ? `${t('helper.cards', { n: r.cards_out })} · ` : ''}{ago(
 								r.created_at
-							)} · €{r.cost_eur.toFixed(4)}</span
+							)}{creditsText(r.credits)}</span
 						>
 					</li>
 				{/each}
