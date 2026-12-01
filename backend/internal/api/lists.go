@@ -35,7 +35,7 @@ const (
 	maxListsPerSpace  = 50
 	shareTokenBytes   = 24 // 32 characters
 	maxListNameRunes  = 80
-	maxChecklistItems = 500
+	maxChecklistItems = do.MaxChecklistItems
 	maxItemRunes      = 300
 	itemTitle         = "title" // the field a checklist item's text is in
 	listNameRuleShort = "a list name is 1 to 80 characters"
@@ -320,6 +320,40 @@ func (s *Server) AddListRows(ctx context.Context, req AddListRowsRequestObject) 
 	}
 	if !ok {
 		return AddListRows400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "those cards or links aren't on this Feed card"))}, nil
+	}
+	// To a checklist every card adds its items (a recipe's ingredients),
+	// one to tick off each; what is on it and not ticked isn't added again.
+	if l.Kind == store.ListChecklist {
+		open, count, err := do.OpenItems(ctx, s.store, l.ID)
+		if err != nil {
+			return nil, err
+		}
+		var rows []store.ListRow
+		before := 0
+		for _, data := range picked {
+			before += len(do.Items(data))
+			src, _ := data["url"].(string)
+			rows = append(rows, do.ItemRows(l, data, src, "", fc.RunID, open)...)
+		}
+		if count+len(rows) > do.MaxChecklistItems {
+			return AddListRows400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest,
+				fmt.Sprintf("the checklist is full (%d items); remove the ticked ones first", do.MaxChecklistItems)))}, nil
+		}
+		var saved []map[string]any
+		for i := range rows {
+			if err := s.store.AddListRow(ctx, &rows[i]); err != nil {
+				return nil, err
+			}
+			saved = append(saved, rows[i].Data)
+		}
+		if err := do.AddColumns(ctx, s.store, l, saved...); err != nil {
+			return nil, err
+		}
+		lo, err := s.listOut(ctx, l)
+		if err != nil {
+			return nil, err
+		}
+		return AddListRows200JSONResponse{Added: len(rows), Duplicates: before - len(rows), List: lo}, nil
 	}
 	count, err := s.store.CountListRows(ctx, l.ID)
 	if err != nil {

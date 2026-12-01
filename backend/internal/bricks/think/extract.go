@@ -53,6 +53,7 @@ var detailHints = map[string]string{
 	// the owner reads.
 	"category": "what kind of message this is, in one or two words in {lang}, e.g. invoice, appointment, offer, order, question, complaint, minutes, information, newsletter, advertising",
 	"todo":     "what the reader has to do, in {lang}: one short line per task, each starting with \"- \" and with its deadline if one is given; null if nothing is asked of the reader",
+	"items":    "what the reader needs to get, buy or pack, as a list to tick off: a recipe's ingredients each with its amount (never the cooking steps), a shopping or packing list. One thing per line, each starting with \"- \", in {lang}, at most 40. Leave out what the text says the reader already has. null if the text lists nothing to get",
 	"dates":    "every date, appointment and deadline mentioned that still matters, one per line as \"- DD.MM.YYYY HH:MM: what happens (where)\" in {lang}, sorted by date with the earliest first, leaving out days before today, at most 12; null if there are none",
 	"amounts":  "every amount of money mentioned, one per line as \"- amount with currency: what it is for\" in {lang}, with bank details to pay to if given; null if there are none",
 	"people":   "who to get in touch with about it: name, role and email or phone as written, one per line starting with \"- \", at most 5; null if nobody is named",
@@ -72,7 +73,7 @@ const (
 
 // listFields are details that hold several lines: every date in a letter,
 // every task.
-var listFields = map[string]bool{"todo": true, "dates": true, "amounts": true, "people": true}
+var listFields = map[string]bool{"todo": true, "items": true, "dates": true, "amounts": true, "people": true}
 
 var (
 	emailRe  = regexp.MustCompile(`^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$`)

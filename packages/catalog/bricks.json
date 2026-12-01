@@ -380,6 +380,14 @@
       "pick": true
     },
     {
+      "key": "items",
+      "label": {
+        "en": "Items",
+        "de": "Punkte"
+      },
+      "pick": true
+    },
+    {
       "key": "dates",
       "label": {
         "en": "Dates",
@@ -520,6 +528,13 @@
       "label": {
         "en": "Topic",
         "de": "Thema"
+      }
+    },
+    {
+      "key": "for",
+      "label": {
+        "en": "For",
+        "de": "Für"
       }
     }
   ],
@@ -2786,6 +2801,20 @@
             "de": "Karten, die schon in der Liste sind, bleiben hier stehen, damit die Bausteine danach sie nicht doppelt bearbeiten."
           },
           "default": false
+        },
+        {
+          "key": "items",
+          "type": "toggle",
+          "label": {
+            "en": "One row per item",
+            "de": "Eine Zeile pro Punkt"
+          },
+          "help": {
+            "en": "Every line under Items (a recipe's ingredients, things to buy) becomes its own row. A checklist always does this, so you can tick them off one by one.",
+            "de": "Jede Zeile unter Punkte (die Zutaten eines Rezepts, Einkäufe) wird eine eigene Zeile. Eine Checkliste macht das immer, damit du sie einzeln abhaken kannst."
+          },
+          "default": false,
+          "advanced": true
         }
       ],
       "shape_if": [

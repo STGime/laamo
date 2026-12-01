@@ -1,0 +1,74 @@
+{
+  "$schema": "../template.schema.json",
+  "schema": 1,
+  "slug": "shopping-list",
+  "name": {
+    "en": "Shopping List",
+    "de": "Einkaufszettel"
+  },
+  "promise": {
+    "en": "Email it a recipe, as text, a photo or a file. It pulls out the ingredients and puts them on a checklist you tick off in the shop.",
+    "de": "Maile ihm ein Rezept, als Text, Foto oder Datei. Er holt die Zutaten heraus und setzt sie auf eine Checkliste, die du im Laden abhakst."
+  },
+  "category": "sort_emails",
+  "avatar": "🛒",
+  "sort_order": 62,
+  "setup_questions": [],
+  "stack": {
+    "schema": 1,
+    "bricks": [
+      {
+        "id": "b1",
+        "type": "when.email",
+        "config": {}
+      },
+      {
+        "id": "b2",
+        "type": "look.read_photo",
+        "config": {
+          "keep_email": true
+        }
+      },
+      {
+        "id": "b3",
+        "type": "think.extract",
+        "config": {
+          "fields": [
+            "title",
+            "items"
+          ],
+          "only_found": false
+        }
+      },
+      {
+        "id": "b4",
+        "type": "ask.check",
+        "config": {
+          "timeout_h": 168,
+          "on_timeout": "skip"
+        }
+      },
+      {
+        "id": "b5",
+        "type": "do.list",
+        "config": {
+          "list": {
+            "en": "Shopping",
+            "de": "Einkauf"
+          },
+          "dedupe": "none",
+          "only_new": false,
+          "items": true
+        }
+      }
+    ],
+    "limits": {
+      "max_cards": 5,
+      "max_external_emails": 0,
+      "max_credits": 100
+    }
+  },
+  "required": {
+    "brain": true
+  }
+}

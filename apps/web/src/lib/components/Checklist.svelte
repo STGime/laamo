@@ -28,6 +28,8 @@
 	const done = $derived(rows.filter((r) => r.done));
 	// An item's text. A helper may have saved a card here: then its name or
 	// subject stands in.
+	// What a helper added the item for, e.g. the recipe.
+	const what = (r: Row) => (typeof r.data.for === 'string' ? r.data.for : '');
 	const title = (r: Row) =>
 		typeof r.data.title === 'string' && r.data.title ? r.data.title : (rowHeading(r.data) ?? '');
 
@@ -119,7 +121,9 @@
 					onchange={(e) => tick(r, e.currentTarget.checked)}
 				/>
 				<span class="box" class:on={r.done} aria-hidden="true">{r.done ? '✓' : ''}</span>
-				<span class="text">{title(r)}</span>
+				<span class="text"
+					>{title(r)}{#if what(r)}<span class="for">{what(r)}</span>{/if}</span
+				>
 			</label>
 			{#if confirmRow === r.id}
 				<span class="sure">
@@ -253,6 +257,12 @@
 		min-width: 0;
 		padding: var(--space-3) 0;
 		overflow-wrap: anywhere;
+	}
+	.for {
+		display: block;
+		color: var(--muted);
+		font-size: var(--text-sm);
+		text-decoration: none;
 	}
 	.done .text {
 		color: var(--muted);

@@ -243,6 +243,11 @@ func (s *Server) resolveLists(ctx context.Context, cat *catalog.Catalog, stack *
 			l, err := s.store.GetListByName(ctx, w.ID, name)
 			if errors.Is(err, store.ErrNotFound) {
 				l = store.List{WorkspaceID: w.ID, UserID: w.UserID, Name: name}
+				// "One row per item" on a list made here: a checklist.
+				if items, _ := sb.Config["items"].(bool); items && sb.Type == "do.list" {
+					l.Kind = store.ListChecklist
+					l.Columns = []map[string]any{{"key": itemTitle}}
+				}
 				err = s.store.CreateList(ctx, &l)
 				if errors.Is(err, store.ErrConflict) { // made meanwhile
 					l, err = s.store.GetListByName(ctx, w.ID, name)

@@ -660,6 +660,70 @@ export const USE_CASES: UseCase[] = [
 			}
 		}
 	},
+	{
+		slug: 'shopping-list',
+		avatar: '🛒',
+		text: {
+			en: {
+				name: 'Shopping List',
+				title: 'Email a recipe, get a shopping list you tick off in the shop.',
+				metaTitle: 'Turn a recipe into a shopping list · Laamo',
+				description:
+					'A helper that reads a recipe you email it, as text, a photo or a file, pulls out the ingredients and puts them on a checklist you tick off while shopping.',
+				problem:
+					'Someone sends you a recipe, and in the shop you scroll through a long message looking for what to buy, between the greetings and the cooking steps.',
+				how: 'You forward the recipe to the helper. It reads the email, its pictures and its files, and pulls out the ingredients with their amounts, without the cooking steps and without what the sender says you already have. It shows you the list first. After your OK every ingredient is an item on your “Shopping” checklist, which you tick off in the shop. What is on the list already is not added twice.',
+				stack: [
+					{ group: 'when', text: 'When a recipe is emailed to this helper' },
+					{ group: 'look', text: 'Read the pictures and files too' },
+					{ group: 'think', text: 'Pull out the title and the ingredients' },
+					{ group: 'ask', text: 'Check first' },
+					{ group: 'do', text: 'Save to the checklist “Shopping”' }
+				],
+				result: {
+					title: 'Save to “Shopping”?',
+					lines: [
+						'Lasagne for 4: 500 g minced beef, 2 onions, 12 lasagne sheets, 600 ml milk …',
+						'11 items, each one to tick off'
+					]
+				},
+				questions: [],
+				notes: [
+					'The checklist is yours: add your own items, tick them off, and clear the ticked ones when you are home.',
+					'A recipe that is only a scanned PDF is not read yet. A photo of the page works.'
+				]
+			},
+			de: {
+				name: 'Einkaufszettel',
+				title: 'Rezept mailen, Einkaufszettel bekommen und im Laden abhaken.',
+				metaTitle: 'Aus einem Rezept einen Einkaufszettel machen · Laamo',
+				description:
+					'Ein Helfer, der ein Rezept liest, das du ihm mailst, als Text, Foto oder Datei, die Zutaten herausholt und auf eine Checkliste setzt, die du beim Einkaufen abhakst.',
+				problem:
+					'Jemand schickt dir ein Rezept, und im Laden scrollst du durch eine lange Nachricht und suchst zwischen Grüßen und Zubereitung, was du kaufen musst.',
+				how: 'Du leitest das Rezept an den Helfer weiter. Er liest die E-Mail, ihre Bilder und ihre Dateien und holt die Zutaten mit Mengen heraus, ohne die Zubereitung und ohne das, was du laut Absender schon hast. Er zeigt dir die Liste zuerst. Nach deinem OK steht jede Zutat als Punkt auf deiner Checkliste „Einkauf“, die du im Laden abhakst. Was schon auf der Liste steht, kommt nicht doppelt dazu.',
+				stack: [
+					{ group: 'when', text: 'Wenn ein Rezept an diesen Helfer gemailt wird' },
+					{ group: 'look', text: 'Auch Bilder und Dateien lesen' },
+					{ group: 'think', text: 'Titel und Zutaten herausholen' },
+					{ group: 'ask', text: 'Erst mit mir abklären' },
+					{ group: 'do', text: 'In der Checkliste „Einkauf“ speichern' }
+				],
+				result: {
+					title: 'In „Einkauf“ speichern?',
+					lines: [
+						'Lasagne für 4: 500 g Rinderhack, 2 Zwiebeln, 12 Lasagneplatten, 600 ml Milch …',
+						'11 Punkte, jeder zum Abhaken'
+					]
+				},
+				questions: [],
+				notes: [
+					'Die Checkliste gehört dir: Trag eigene Punkte ein, hake sie ab und entferne die abgehakten, wenn du zu Hause bist.',
+					'Ein Rezept, das nur ein gescanntes PDF ist, wird noch nicht gelesen. Ein Foto der Seite geht.'
+				]
+			}
+		}
+	},
 	...TASK_USE_CASES
 ];
 
