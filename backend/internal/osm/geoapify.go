@@ -108,12 +108,13 @@ func (g *Geoapify) raw(ctx context.Context, base, path string, q url.Values) ([]
 	if err := g.limit.Wait(ctx); err != nil {
 		return nil, err
 	}
-	q = maps.Clone(q)
-	q.Set("apiKey", g.APIKey)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path+"?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
 	}
+	// The key goes in a header, never in the URL, so it can't end up in an
+	// access log or an error.
+	req.Header.Set("X-Api-Key", g.APIKey)
 	req.Header.Set("User-Agent", UserAgent)
 	hc := g.HTTP
 	if hc == nil {
@@ -123,7 +124,7 @@ func (g *Geoapify) raw(ctx context.Context, base, path string, q url.Values) ([]
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
-			err = ue.Err // the URL holds the key: keep it out of logs
+			err = ue.Err // without the URL: it holds what was searched for
 		}
 		return nil, fmt.Errorf("%w: geoapify: %w", ErrBusy, err)
 	}
