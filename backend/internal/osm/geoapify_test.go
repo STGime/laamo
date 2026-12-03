@@ -39,7 +39,8 @@ func TestGeoapify(t *testing.T) {
 	var calls []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("apiKey") != "k3y" {
+		// The key comes in a header; a key in the URL is a bug.
+		if r.Header.Get("X-Api-Key") != "k3y" || q.Has("apiKey") {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
