@@ -32,19 +32,34 @@
 	let helpers = $state<Schemas['Helper'][] | null>(null);
 	const helperCount = $derived(helpers?.length ?? null);
 	const working = $derived((helpers ?? []).filter((h) => h.run && busy(h.run)));
+	// Answers can arrive out of order while a run moves fast: only the answer
+	// to the latest question counts, or an old "step 2 of 5" would stay.
+	let asked = 0;
 	function loadHelpers() {
 		const ws = session.workspace;
 		if (!ws) return;
+		const mine = ++asked;
 		api
 			.GET('/workspaces/{workspaceId}/helpers', { params: { path: { workspaceId: ws.id } } })
 			.then(({ data }) => {
-				if (data) helpers = data.helpers;
+				if (!data || mine !== asked) return;
+				const before = working.length;
+				helpers = data.helpers;
+				// A run just ended: its result card belongs in the Feed now.
+				if (data.helpers.filter((h) => h.run && busy(h.run)).length < before) feed.load();
 			});
 	}
 	$effect(() => {
 		if (!session.workspace) return;
 		loadHelpers();
-		return listen(loadHelpers, () => session.fresh(), ['run', 'step']);
+		// While a working card shows, look again every few seconds too: a
+		// missed live update must not leave it there after the run is done.
+		return listen(
+			loadHelpers,
+			() => session.fresh(),
+			['run', 'step', 'reload'],
+			() => working.length > 0
+		);
 	});
 
 	const pct = $derived(
