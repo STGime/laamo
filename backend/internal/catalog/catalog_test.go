@@ -171,8 +171,8 @@ func TestCatalogConsistency(t *testing.T) {
 			mvp++
 		}
 	}
-	if len(cat.Bricks) != 23 || mvp != 22 {
-		t.Errorf("want 23 bricks (22 mvp with Draw a picture, Read the photo and Post to social + Something changed), got %d (%d mvp)", len(cat.Bricks), mvp)
+	if len(cat.Bricks) != 24 || mvp != 23 {
+		t.Errorf("want 24 bricks (23 mvp with Draw a picture, Read the photo, Post to social and Find the dates + Something changed), got %d (%d mvp)", len(cat.Bricks), mvp)
 	}
 }
 

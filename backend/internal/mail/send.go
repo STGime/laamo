@@ -20,6 +20,14 @@ type Outgoing struct {
 	HTML    string
 	// IdempotencyKey: the same key twice sends once (retries are safe).
 	IdempotencyKey string
+	Attachments    []OutFile
+}
+
+// OutFile is a file sent with an email (a calendar invite).
+type OutFile struct {
+	Filename    string
+	ContentType string
+	Content     []byte
 }
 
 // Sender sends an email.
@@ -37,9 +45,18 @@ type Resend struct {
 }
 
 func (r *Resend) Send(ctx context.Context, m Outgoing) error {
-	body, err := json.Marshal(map[string]any{
+	msg := map[string]any{
 		"from": r.From, "to": []string{m.To}, "subject": m.Subject, "text": m.Text, "html": m.HTML,
-	})
+	}
+	if len(m.Attachments) > 0 {
+		files := make([]map[string]any, len(m.Attachments))
+		for i, a := range m.Attachments {
+			// []byte is sent as base64, which is what Resend expects.
+			files[i] = map[string]any{"filename": a.Filename, "content": a.Content, "content_type": a.ContentType}
+		}
+		msg["attachments"] = files
+	}
+	body, err := json.Marshal(msg)
 	if err != nil {
 		return err
 	}
@@ -66,8 +83,8 @@ func (r *Resend) Send(ctx context.Context, m Outgoing) error {
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode/100 != 2 {
-		msg, _ := io.ReadAll(io.LimitReader(res.Body, 1024))
-		return fmt.Errorf("resend: %d %s", res.StatusCode, bytes.TrimSpace(msg))
+		said, _ := io.ReadAll(io.LimitReader(res.Body, 1024))
+		return fmt.Errorf("resend: %d %s", res.StatusCode, bytes.TrimSpace(said))
 	}
 	return nil
 }

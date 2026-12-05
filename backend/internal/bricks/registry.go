@@ -7,6 +7,7 @@ import (
 	"github.com/STGime/laamo/backend/internal/bricks/when"
 	"github.com/STGime/laamo/backend/internal/crypto"
 	"github.com/STGime/laamo/backend/internal/engine"
+	"github.com/STGime/laamo/backend/internal/mail"
 	"github.com/STGime/laamo/backend/internal/posta"
 	"github.com/STGime/laamo/backend/internal/search"
 	"github.com/STGime/laamo/backend/internal/store"
@@ -32,6 +33,10 @@ type Deps struct {
 	PostaHookURL string
 	// Draw a picture (images.Client in production).
 	Images think.Drawer
+	// Put in my calendar: invites go out through Mail, from MailFrom, and
+	// only to the workspace's owner.
+	Mail     mail.Sender
+	MailFrom string
 }
 
 // All returns the executors by catalog brick type.
@@ -45,6 +50,10 @@ func All(d Deps) map[string]engine.Brick {
 		"think.keep":      think.Keep,
 		"think.extract":   think.Extract,
 		"think.write":     think.Write,
+		"think.dates":     think.Dates,
+	}
+	if d.Mail != nil {
+		m["do.calendar"] = do.Calendar{Mail: d.Mail, From: d.MailFrom}
 	}
 	if d.Store != nil && d.Keys != nil && d.Chat != nil {
 		m["do.chat"] = do.Chat{Store: d.Store, Keys: d.Keys, Sender: d.Chat}

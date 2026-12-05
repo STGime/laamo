@@ -50,3 +50,25 @@ export function readableDate(
 		hour12: twelve
 	});
 }
+
+/**
+ * When a calendar entry is, for people: "Thu, 10 Dec · 19:00–20:30". The
+ * date is YYYY-MM-DD (what helpers write); anything else is shown as it is.
+ */
+export function eventWhen(date: string, time = '', end = '', lang: 'en' | 'de' = 'en'): string {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+	let day = date.trim();
+	if (m) {
+		const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+		const year = d.getUTCFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+		day = new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', {
+			weekday: 'short',
+			day: 'numeric',
+			month: 'short',
+			year,
+			timeZone: 'UTC'
+		}).format(d);
+	}
+	const hours = time ? (end ? `${time}–${end}` : time) : '';
+	return [day, hours].filter(Boolean).join(' · ');
+}

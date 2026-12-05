@@ -173,8 +173,7 @@ func TestTrustLevels(t *testing.T) {
 func TestTargetsDeclared(t *testing.T) {
 	cat := catalog.Default()
 	for id, cfg := range map[string]map[string]any{
-		"do.email":    {"to": "cards"},
-		"do.calendar": {"invite_others": true},
+		"do.email": {"to": "cards"},
 	} {
 		b, _ := cat.Brick(id)
 		if got := b.TargetsFor(b.Config(cfg)); !slices.Equal(got, []string{"email"}) {

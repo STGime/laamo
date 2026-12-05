@@ -173,6 +173,9 @@ export const de: Record<Key, string> = {
 	'feed.check.save': 'Speichern',
 	'feed.check.dontSave': 'Nicht speichern',
 	'feed.check.saveTo': 'In „{name}“ speichern',
+	'feed.check.calTitle': 'Diese {n} in deinen Kalender eintragen?',
+	'feed.check.calTitle.one': 'Das in deinen Kalender eintragen?',
+	'feed.check.calAdd': 'In meinen Kalender',
 	'feed.check.more': 'und {n} weitere',
 	'feed.check.more.one': 'und 1 weitere',
 	'feed.check.approveAll': 'Alle freigeben',
@@ -205,6 +208,7 @@ export const de: Record<Key, string> = {
 	'field.subject': 'Betreff',
 	'field.title': 'Titel',
 	'field.body': 'Text',
+	'field.note': 'Notiz',
 	'feed.loadFailed':
 		'Dein Feed konnte nicht geladen werden (Fehler {status}). Versuch es gleich noch mal.',
 	'site.title': 'Laamo: kleine Helfer, die dir Routinearbeit abnehmen',

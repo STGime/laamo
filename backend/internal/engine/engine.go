@@ -908,6 +908,29 @@ func (e *Engine) result(ctx context.Context, r *store.Run, de bool) (res result)
 			how = cmpOr(how, s)
 		}
 	}
+	// Put in my calendar: how many invites went to the owner's email.
+	if last.BrickType == "do.calendar" {
+		var lines []string
+		n := 0
+		for _, c := range cards {
+			if text(c, "event_uid") == "" {
+				continue
+			}
+			if n++; n <= 6 {
+				lines = append(lines, "• "+truncate(text(c, "title", "name", "subject"), 90)+" · "+strings.TrimSpace(text(c, "date")+" "+text(c, "time")))
+			}
+		}
+		if n > 6 {
+			lines = append(lines, fmt.Sprintf(pick(de, "and %d more", "und %d weitere"), n-6))
+		}
+		lines = append(lines, pick(de, "Open the invite in your email to add it to your calendar.", "Öffne die Einladung in deinem E-Mail-Postfach, um den Termin einzutragen."))
+		res.title = fmt.Sprintf(pick(de, "%d calendar invites sent to your email", "%d Kalender-Einladungen an deine E-Mail gesendet"), n)
+		if n == 1 {
+			res.title = pick(de, "1 calendar invite sent to your email", "1 Kalender-Einladung an deine E-Mail gesendet")
+		}
+		res.body = strings.Join(lines, "\n")
+		return res
+	}
 	defer func() {
 		switch {
 		case posted == 1:

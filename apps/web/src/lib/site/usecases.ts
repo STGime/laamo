@@ -724,6 +724,77 @@ export const USE_CASES: UseCase[] = [
 			}
 		}
 	},
+	{
+		slug: 'calendar-helper',
+		avatar: '📅',
+		text: {
+			en: {
+				name: 'Calendar Helper',
+				title: 'Forward the school email. Get the dates, and a reminder to buy the snacks.',
+				metaTitle: 'Turn an email into calendar entries and reminders · Laamo',
+				description:
+					'A helper that reads an email you forward, proposes the calendar entries in it and reminders for what you have to buy or prepare before, and sends you the invites you choose.',
+				problem:
+					'The letter from school has three dates in it, a form to hand in, and one line saying every family should bring snacks. You read it once, mean to put it in your calendar, and remember the snacks on the evening itself.',
+				how: 'You forward the email to the helper. It reads the email, its pictures and its files, and proposes what belongs in your calendar: the appointments with time and place, the deadlines, and a reminder one or two days before for anything you have to buy, pack or sign. You see every proposal first, can change the day or the time, and leave out what you do not want. For the ones you keep, a calendar invite lands in your own email, and one tap adds it to your calendar.',
+				stack: [
+					{ group: 'when', text: 'When an email is sent to this helper' },
+					{ group: 'look', text: 'Read the pictures and files too' },
+					{ group: 'think', text: 'Find the dates and what to prepare' },
+					{ group: 'ask', text: 'Check first' },
+					{ group: 'do', text: 'Put it in my calendar' }
+				],
+				result: {
+					title: 'Put these 5 in your calendar?',
+					lines: [
+						'Buy snacks for the parents’ evening · Wed, 9 Dec',
+						'Parents’ evening class 3b · Thu, 10 Dec · 19:00–20:30',
+						'Hand in the signed form · Mon, 14 Dec',
+						'and 2 more'
+					]
+				},
+				questions: [],
+				notes: [
+					'The invites go to the email address you sign in with, and to nobody else. The school is not written to.',
+					'Laamo does not see your calendar, so it cannot tell whether you are free at that time.',
+					'It only proposes reminders for things the email asks for. It does not invent tasks.'
+				]
+			},
+			de: {
+				name: 'Kalender-Helfer',
+				title:
+					'Elternbrief weiterleiten. Termine bekommen, und die Erinnerung, die Snacks zu kaufen.',
+				metaTitle: 'Aus einer E-Mail Kalendereinträge und Erinnerungen machen · Laamo',
+				description:
+					'Ein Helfer, der eine weitergeleitete E-Mail liest, die Kalendereinträge darin vorschlägt und Erinnerungen an das, was du vorher kaufen oder vorbereiten musst, und dir die Einladungen schickt, die du auswählst.',
+				problem:
+					'Im Elternbrief stehen drei Termine, ein Formular zum Abgeben und ein Satz, dass jede Familie etwas zum Knabbern mitbringen soll. Du liest ihn einmal, willst alles eintragen, und an die Snacks denkst du am Abend selbst.',
+				how: 'Du leitest die E-Mail an den Helfer weiter. Er liest die E-Mail, ihre Bilder und ihre Dateien und schlägt vor, was in deinen Kalender gehört: die Termine mit Uhrzeit und Ort, die Fristen, und ein, zwei Tage vorher eine Erinnerung an alles, was du kaufen, einpacken oder unterschreiben musst. Du siehst jeden Vorschlag zuerst, kannst Tag oder Uhrzeit ändern und weglassen, was du nicht willst. Für die übrigen landet eine Kalender-Einladung in deinem eigenen Postfach, und ein Tipp trägt sie in deinen Kalender ein.',
+				stack: [
+					{ group: 'when', text: 'Wenn eine E-Mail an diesen Helfer geht' },
+					{ group: 'look', text: 'Auch Bilder und Dateien lesen' },
+					{ group: 'think', text: 'Termine finden und was vorzubereiten ist' },
+					{ group: 'ask', text: 'Erst mit mir abklären' },
+					{ group: 'do', text: 'In meinen Kalender eintragen' }
+				],
+				result: {
+					title: 'Diese 5 in deinen Kalender eintragen?',
+					lines: [
+						'Knabberzeug für den Elternabend kaufen · Mi., 9. Dez.',
+						'Elternabend Klasse 3b · Do., 10. Dez. · 19:00–20:30',
+						'Einverständniserklärung abgeben · Mo., 14. Dez.',
+						'und 2 weitere'
+					]
+				},
+				questions: [],
+				notes: [
+					'Die Einladungen gehen an die E-Mail-Adresse, mit der du dich anmeldest, und an niemanden sonst. Die Schule bekommt keine Post.',
+					'Laamo sieht deinen Kalender nicht und kann daher nicht sagen, ob du zu der Zeit frei bist.',
+					'Er schlägt nur Erinnerungen an Dinge vor, um die die E-Mail bittet. Er erfindet keine Aufgaben.'
+				]
+			}
+		}
+	},
 	...TASK_USE_CASES
 ];
 

@@ -293,6 +293,13 @@
       "pick": true
     },
     {
+      "key": "end_time",
+      "label": {
+        "en": "Ends",
+        "de": "Ende"
+      }
+    },
+    {
       "key": "place",
       "label": {
         "en": "Place",
@@ -2251,6 +2258,79 @@
       ]
     },
     {
+      "id": "think.dates",
+      "group": "think",
+      "shape": "expand",
+      "status": "mvp",
+      "requires": {
+        "brain": true
+      },
+      "title": {
+        "en": "Find the dates",
+        "de": "Termine finden"
+      },
+      "does": {
+        "en": "Reads each card and proposes what belongs in your calendar: the appointments and deadlines, and reminders for what you have to prepare or buy before them.",
+        "de": "Liest jede Karte und schlägt vor, was in deinen Kalender gehört: die Termine und Fristen, und Erinnerungen an das, was du vorher vorbereiten oder einkaufen musst."
+      },
+      "sentence": [
+        {
+          "if": {
+            "reminders": [
+              true
+            ]
+          },
+          "text": {
+            "en": "Find the dates and what to prepare",
+            "de": "Termine finden und was vorzubereiten ist"
+          }
+        },
+        {
+          "text": {
+            "en": "Find the dates",
+            "de": "Termine finden"
+          }
+        }
+      ],
+      "settings": [
+        {
+          "key": "reminders",
+          "type": "toggle",
+          "label": {
+            "en": "Also propose reminders for what to prepare",
+            "de": "Auch Erinnerungen vorschlagen für das, was vorzubereiten ist"
+          },
+          "default": true,
+          "help": {
+            "en": "For example “Buy snacks” one or two days before a parents' evening that asks you to bring some.",
+            "de": "Zum Beispiel „Snacks kaufen“ ein, zwei Tage vor einem Elternabend, zu dem du welche mitbringen sollst."
+          }
+        },
+        {
+          "key": "max",
+          "type": "number",
+          "label": {
+            "en": "At most",
+            "de": "Höchstens"
+          },
+          "default": 6,
+          "min": 1,
+          "max": 12,
+          "advanced": true
+        }
+      ],
+      "card_kind": "event",
+      "adds": [
+        "title",
+        "date",
+        "time",
+        "end_time",
+        "place",
+        "summary",
+        "for"
+      ]
+    },
+    {
       "id": "think.draw",
       "group": "think",
       "shape": "enrich",
@@ -2883,21 +2963,10 @@
         "de": "In meinen Kalender"
       },
       "does": {
-        "en": "Creates calendar events: an invite to you, or an entry in your helper calendar.",
-        "de": "Erstellt Termine: eine Einladung an dich oder einen Eintrag in deinem Helfer-Kalender."
+        "en": "Emails you a calendar invite for every card with a date. One tap adds it to your calendar. Without a time it becomes an entry for the whole day.",
+        "de": "Sendet dir für jede Karte mit Datum eine Kalender-Einladung per E-Mail. Ein Tipp trägt sie in deinen Kalender ein. Ohne Uhrzeit wird es ein Eintrag für den ganzen Tag."
       },
       "sentence": [
-        {
-          "if": {
-            "invite_others": [
-              true
-            ]
-          },
-          "text": {
-            "en": "Put it in my calendar and invite them",
-            "de": "In meinen Kalender und sie einladen"
-          }
-        },
         {
           "text": {
             "en": "Put it in my calendar",
@@ -2906,40 +2975,6 @@
         }
       ],
       "settings": [
-        {
-          "key": "mode",
-          "type": "select",
-          "label": {
-            "en": "How",
-            "de": "Wie"
-          },
-          "default": "invite",
-          "options": [
-            {
-              "value": "invite",
-              "label": {
-                "en": "Send me an invite",
-                "de": "Mir eine Einladung senden"
-              }
-            },
-            {
-              "value": "feed",
-              "label": {
-                "en": "Add to my helper calendar",
-                "de": "In meinen Helfer-Kalender"
-              }
-            }
-          ]
-        },
-        {
-          "key": "invite_others",
-          "type": "toggle",
-          "label": {
-            "en": "Invite them too",
-            "de": "Sie auch einladen"
-          },
-          "default": false
-        },
         {
           "key": "title",
           "type": "text",
@@ -2966,49 +3001,21 @@
             "en": "Length in minutes",
             "de": "Dauer in Minuten"
           },
-          "default": 30,
+          "default": 60,
           "min": 5,
           "max": 1440,
-          "advanced": true
+          "advanced": true,
+          "help": {
+            "en": "Used when a card has a start time but no end.",
+            "de": "Gilt, wenn eine Karte eine Startzeit, aber kein Ende hat."
+          }
         }
       ],
       "needs": [
-        "date",
-        "time"
+        "date"
       ],
-      "needs_if": [
-        {
-          "if": {
-            "invite_others": [
-              true
-            ]
-          },
-          "fields": [
-            "email"
-          ]
-        }
-      ],
-      "check": {
-        "required_if": {
-          "invite_others": [
-            true
-          ]
-        }
-      },
       "adds": [
         "event_uid"
-      ],
-      "targets_if": [
-        {
-          "if": {
-            "invite_others": [
-              true
-            ]
-          },
-          "fields": [
-            "email"
-          ]
-        }
       ]
     },
     {
