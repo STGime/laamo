@@ -136,6 +136,8 @@ social posting on (Me → Social media), and delete it when they switch it off.
   per-IP limit counts everyone together. Look at the `X-Forwarded-For` the
   api receives, then pick the right hop.
 - **Worker always on.** `min-scale=1` should keep one worker running without
-  requests. Watch that scheduled helpers start on time.
+  requests. Watch that scheduled helpers start on time. While Laamo is in
+  testing only staging's worker runs (256 MB); production's has a minimum
+  of 0 and, getting no requests, stays off. Both work the same queue.
 - **Live updates.** The Feed's event stream goes through two proxies; the
   container timeout is 15 minutes, after which the browser reconnects.
