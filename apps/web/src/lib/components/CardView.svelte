@@ -4,6 +4,7 @@
 	import { i18n, t, type Key } from '#lib/i18n/index.svelte.ts';
 	import { mailto, safeURL } from '#lib/links.ts';
 	import { eventWhen } from '#lib/time.ts';
+	import { textLength } from '#lib/text.ts';
 	import { columnLabel, morePictures, osmSource, READING } from '#lib/lists.ts';
 	import MapThumb from './MapThumb.svelte';
 	import Picture from './Picture.svelte';
@@ -11,8 +12,17 @@
 	let {
 		card,
 		edits = $bindable(),
-		editing = false
-	}: { card: Schemas['Card']; edits?: Record<string, string>; editing?: boolean } = $props();
+		editing = false,
+		maxChars = 0,
+		maxFor = ''
+	}: {
+		card: Schemas['Card'];
+		edits?: Record<string, string>;
+		editing?: boolean;
+		/** The most characters the text may have where it goes next (0: any), and who says so. */
+		maxChars?: number;
+		maxFor?: string;
+	} = $props();
 
 	const text = (k: string) => {
 		const v = card.fields[k];
@@ -142,6 +152,9 @@
 	function value(k: string) {
 		return edits?.[k] ?? text(k);
 	}
+	// The text as it will go out, counted the way the networks count.
+	const chars = $derived(textLength(edits?.body ?? text('body')));
+	const over = $derived(maxChars > 0 ? chars - maxChars : 0);
 	function set(k: string, v: string) {
 		const next = { ...(edits ?? {}) };
 		if (v === text(k)) delete next[k];
@@ -159,7 +172,15 @@
 					<textarea
 						rows={k === 'items' ? 8 : 5}
 						value={value(k)}
+						aria-invalid={k === 'body' && over > 0}
 						oninput={(e) => set(k, e.currentTarget.value)}></textarea>
+					{#if k === 'body' && maxChars > 0}
+						<span class="count" class:over={over > 0} aria-live="polite"
+							>{over > 0
+								? t('feed.check.tooLong', { over, who: maxFor })
+								: t('feed.check.chars', { n: chars, max: maxChars, who: maxFor })}</span
+						>
+					{/if}
 				{:else}
 					<input
 						type={k === 'email'
@@ -226,6 +247,9 @@
 				)}{body.length > bodyMax ? '…' : ''}
 			</p>{/if}
 		{#if event && text('for')}<p class="host">{text('for')}</p>{/if}
+		{#if over > 0}<p class="count over" role="alert">
+				{t('feed.check.tooLong', { over, who: maxFor })}
+			</p>{/if}
 		{#each reading as k (k)}
 			<div class="reading">
 				<strong>{columnLabel(k, i18n.lang)}</strong>
@@ -327,6 +351,16 @@
 		font-weight: 700;
 	}
 	input,
+	.count {
+		display: block;
+		margin: var(--space-1) 0 0;
+		color: var(--muted);
+		font-size: var(--text-sm);
+	}
+	.count.over {
+		color: var(--danger);
+		font-weight: 600;
+	}
 	textarea {
 		min-height: var(--tap-min);
 		padding: var(--space-2) var(--space-3);
