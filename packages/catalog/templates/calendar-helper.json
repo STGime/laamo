@@ -1,0 +1,65 @@
+{
+  "$schema": "../template.schema.json",
+  "schema": 1,
+  "slug": "calendar-helper",
+  "name": {
+    "en": "Calendar Helper",
+    "de": "Kalender-Helfer"
+  },
+  "promise": {
+    "en": "Forward an email with a date in it, like a letter from school. It proposes the calendar entries, and reminders for what you have to buy or prepare before. You choose, and the invites land in your email.",
+    "de": "Leite eine E-Mail mit einem Termin weiter, etwa einen Elternbrief. Er schlägt die Kalendereinträge vor, und Erinnerungen an das, was du vorher kaufen oder vorbereiten musst. Du wählst aus, und die Einladungen landen in deinem Postfach."
+  },
+  "category": "book_meetings",
+  "avatar": "📅",
+  "sort_order": 37,
+  "setup_questions": [],
+  "stack": {
+    "schema": 1,
+    "bricks": [
+      {
+        "id": "b1",
+        "type": "when.email",
+        "config": {}
+      },
+      {
+        "id": "b2",
+        "type": "look.read_photo",
+        "config": {
+          "keep_email": true
+        }
+      },
+      {
+        "id": "b3",
+        "type": "think.dates",
+        "config": {
+          "reminders": true,
+          "max": 8
+        }
+      },
+      {
+        "id": "b4",
+        "type": "ask.check",
+        "config": {
+          "timeout_h": 168,
+          "on_timeout": "skip"
+        }
+      },
+      {
+        "id": "b5",
+        "type": "do.calendar",
+        "config": {
+          "duration_min": 60
+        }
+      }
+    ],
+    "limits": {
+      "max_cards": 20,
+      "max_external_emails": 0,
+      "max_credits": 100
+    }
+  },
+  "required": {
+    "brain": true
+  }
+}

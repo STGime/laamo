@@ -70,6 +70,28 @@ var ErrBadDecision = errors.New("bad decision")
 // MaxEditChars caps one edited field.
 const MaxEditChars = 20000
 
+// count reads a whole number from a payload, which holds an int before
+// it is stored and a float64 after.
+func count(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case float64:
+		return int(n)
+	}
+	return 0
+}
+
+// TooLongError: a text is longer than the brick after it takes.
+type TooLongError struct {
+	Chars, Max int
+	For        string
+}
+
+func (e *TooLongError) Error() string {
+	return fmt.Sprintf("the text has %d characters, %s takes at most %d: shorten it", e.Chars, e.For, e.Max)
+}
+
 // CheckDecision validates a decision for a Feed card whose step showed
 // shown. state is the state the card will get (approved, edited, skipped,
 // answered).
@@ -118,6 +140,23 @@ func CheckDecision(fc store.FeedCard, shown []store.Card, state string, d Decisi
 		}
 		if (state == StateEdited) != (len(d.Edits) > 0) {
 			return bad("state %q doesn't match the edits", state)
+		}
+		// The brick after takes short texts only: a longer one would fail
+		// there, after the user said yes.
+		if max := count(fc.Payload["max_chars"]); max > 0 && state != StateSkipped {
+			who, _ := fc.Payload["max_chars_for"].(string)
+			for _, c := range shown {
+				if slices.Contains(d.Skip, c.CardID) {
+					continue
+				}
+				body, _ := c.Data["body"].(string)
+				if s, ok := d.Edits[c.CardID]["body"].(string); ok {
+					body = s
+				}
+				if n := len([]rune(strings.TrimSpace(body))); n > max {
+					return fmt.Errorf("%w: %w", ErrBadDecision, &TooLongError{Chars: n, Max: max, For: who})
+				}
+			}
 		}
 	case FeedPick:
 		if state != StateAnswered || d.Answer != "" || len(d.Skip) > 0 || len(d.Edits) > 0 {
@@ -313,6 +352,16 @@ func (e *Engine) pause(ctx context.Context, rc *RunContext, r *store.Run, steps 
 		Body: new(askText(sb.Type, cfg, len(pile), rc.Workspace.Locale)), Payload: askPayload(sb, cfg, len(pile))}
 	if sb.Type == "ask.check" {
 		e.describeCheck(ctx, r, fc.Payload, pile, before, rest)
+		// What follows takes short texts only (Bluesky: 300 characters): the
+		// card counts, and doesn't let a longer one through.
+		if n, who := e.textLimit(ctx, rc, rest); n > 0 {
+			fc.Payload["max_chars"], fc.Payload["max_chars_for"] = n, who
+			// One is too long already: "Approve all" can't work, so the card
+			// asks to look through instead.
+			if slices.ContainsFunc(pile, func(c Card) bool { return len([]rune(strings.TrimSpace(c.Text("body")))) > n }) {
+				fc.Payload["too_long"] = true
+			}
+		}
 	}
 	fc.Payload["test"] = r.TestMode // the Feed marks it "Test run"
 	if h := cfg.Int("timeout_h"); sb.Type == "ask.check" && h > 0 {
@@ -418,9 +467,16 @@ func (e *Engine) describeCheck(ctx context.Context, r *store.Run, p map[string]a
 	}
 	sends := false
 	for _, sb := range rest {
-		if b, ok := e.Catalog.Brick(sb.Type); ok && b.Group == "do" && sb.Type != "do.list" {
+		// Save to a list and Put in my calendar reach nobody but the owner.
+		if b, ok := e.Catalog.Brick(sb.Type); ok && b.Group == "do" && sb.Type != "do.list" && sb.Type != "do.calendar" {
 			sends = true
 		}
+	}
+	// All that follows is the calendar: the card offers calendar entries,
+	// each with its day and time.
+	calendar := !sends && slices.ContainsFunc(rest, func(sb catalog.StackBrick) bool { return sb.Type == "do.calendar" })
+	if calendar {
+		p["calendar"] = true
 	}
 	// The details the helper pulled out, in the order it was told to.
 	var details []string
@@ -463,6 +519,14 @@ func (e *Engine) describeCheck(ctx context.Context, r *store.Run, p map[string]a
 			}
 			if len(found) > 0 {
 				item["details"] = found
+			}
+		}
+		if calendar {
+			if when := strings.TrimSpace(c.Text("date") + " " + c.Text("time")); when != "" {
+				item["when"] = cutRunes(when, 40)
+			}
+			if note := strings.TrimSpace(c.Text("summary")); note != "" {
+				item["summary"] = cutRunes(note, 300)
 			}
 		}
 		if to := c.Text("email"); to != "" {

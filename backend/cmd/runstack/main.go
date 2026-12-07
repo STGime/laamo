@@ -144,6 +144,13 @@ func run(ctx context.Context, w io.Writer, path string, o options) error {
 
 	cat := catalog.Default()
 	st, ws, user, keys := env.st, env.ws, env.ws.UserID, env.keys
+	if o.workspace == "" {
+		// Put in my calendar emails the owner; locally the email is printed.
+		you := "you@example.com"
+		if w, err := st.UpdateWorkspace(ctx, ws.ID, store.WorkspacePatch{OwnerEmail: &you}); err == nil {
+			ws = w
+		}
+	}
 	needsChat := slices.ContainsFunc(stack.Bricks, func(b catalog.StackBrick) bool { return b.Type == "do.chat" })
 	if o.workspace != "" && needsChat && o.webhook == "" {
 		return errors.New("this stack posts to chat: with -workspace, pass -webhook (a real Discord or Slack webhook)")
@@ -424,7 +431,7 @@ func applySets(st *catalog.Stack, sets []string) error {
 
 // services returns real or fixture services.
 func services(o options, w io.Writer, st store.Store, keys *crypto.Keyring) (bricks.Deps, *llm.Brain, error) {
-	deps := bricks.Deps{Store: st, Keys: keys, Chat: printSender{w}, SearchCostEUR: 0.005}
+	deps := bricks.Deps{Store: st, Keys: keys, Chat: printSender{w}, SearchCostEUR: 0.005, Mail: printMail{w}}
 	if !o.live {
 		deps.Search, deps.Pages = fixtureSearch{}, fixturePages{}
 		return deps, &llm.Brain{Chat: fixtureBrain{}, Model: "fixture", Store: st}, nil
@@ -574,6 +581,18 @@ type printSender struct{ w io.Writer }
 
 func (p printSender) Send(_ context.Context, placeType, _ string, m chat.Message) error {
 	_, _ = fmt.Fprintf(p.w, "    ┌ %s message (printed, not sent)\n    │ %s\n    └\n", placeType, strings.ReplaceAll(m.Text, "\n", "\n    │ "))
+	return nil
+}
+
+// printMail prints the emails a helper would send (calendar invites).
+type printMail struct{ w io.Writer }
+
+func (p printMail) Send(_ context.Context, m mail.Outgoing) error {
+	_, _ = fmt.Fprintf(p.w, "    ┌ email to %s (printed, not sent): %s\n    │ %s\n", m.To, m.Subject, strings.ReplaceAll(m.Text, "\n", "\n    │ "))
+	for _, a := range m.Attachments {
+		_, _ = fmt.Fprintf(p.w, "    ├ %s\n    │ %s\n", a.Filename, strings.ReplaceAll(strings.TrimSpace(string(a.Content)), "\r\n", "\n    │ "))
+	}
+	_, _ = fmt.Fprintln(p.w, "    └")
 	return nil
 }
 

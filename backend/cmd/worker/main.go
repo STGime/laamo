@@ -27,6 +27,7 @@ import (
 	eb "github.com/STGime/laamo/backend/internal/eurobase"
 	"github.com/STGime/laamo/backend/internal/images"
 	"github.com/STGime/laamo/backend/internal/llm"
+	"github.com/STGime/laamo/backend/internal/mail"
 	"github.com/STGime/laamo/backend/internal/osm"
 	"github.com/STGime/laamo/backend/internal/posta"
 	"github.com/STGime/laamo/backend/internal/push"
@@ -125,6 +126,11 @@ func brickDeps(cfg config.Config, log *slog.Logger, st store.Store) bricks.Deps 
 		PostaHookURL: cfg.SiteURL + posta.HookPath}
 	if d.Posta == nil {
 		log.Warn("no POSTA_PARTNER_KEY: Post to social is off")
+	}
+	if cfg.ResendAPIKey != "" {
+		d.Mail, d.MailFrom = &mail.Resend{APIKey: cfg.ResendAPIKey, From: cfg.MailFrom}, cfg.MailFrom
+	} else {
+		log.Warn("no RESEND_API_KEY: Put in my calendar is off")
 	}
 	if cfg.FalKey != "" {
 		d.Images = &images.Client{APIKey: cfg.FalKey, Model: cfg.ImageModel}
