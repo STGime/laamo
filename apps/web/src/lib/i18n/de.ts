@@ -179,6 +179,10 @@ export const de: Record<Key, string> = {
 	'feed.check.look': 'Durchsehen',
 	'feed.check.skipAll': 'Alle überspringen',
 	'feed.check.edit': 'Ändern',
+	'feed.check.chars': '{n} von {max} Zeichen ({who})',
+	'feed.check.tooLong': '{over} Zeichen zu viel für {who}. Kürze den Text.',
+	'feed.check.mustShorten':
+		'Ein Text ist zu lang für {who} (höchstens {max} Zeichen). Sieh ihn durch und kürze ihn.',
 	'feed.check.done': 'Auswahl senden',
 	'feed.check.approve': 'Freigeben',
 	'feed.pick.title': 'Wähle aus, was du willst',

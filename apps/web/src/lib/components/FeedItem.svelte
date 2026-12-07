@@ -18,6 +18,7 @@
 	import Picture from './Picture.svelte';
 	import BottomSheet from './BottomSheet.svelte';
 	import CardView from './CardView.svelte';
+	import { textLength } from '#lib/text.ts';
 	import SwipeStack from './SwipeStack.svelte';
 
 	let { card }: { card: FeedCard } = $props();
@@ -163,6 +164,20 @@
 		if (hiding) hideNow();
 	});
 
+	// What follows takes short texts only (Bluesky: 300 characters). A
+	// longer one can't be sent on: it is shortened here or skipped.
+	const maxChars = $derived(Number(card.payload.max_chars ?? 0));
+	const maxFor = $derived(String(card.payload.max_chars_for ?? ''));
+	const tooLong = $derived(
+		maxChars > 0 &&
+			pile.some((c) => {
+				const own = typeof c.fields.body === 'string' ? c.fields.body : '';
+				return !skip[c.id] && textLength(edits[c.id]?.body ?? own) > maxChars;
+			})
+	);
+	// Known before the pile is opened: a text was too long when it arrived.
+	const mustLook = $derived(card.payload.too_long === true);
+
 	function sendChoices() {
 		const skipped = pile.filter((c) => skip[c.id]).map((c) => c.id);
 		const changed = Object.fromEntries(
@@ -198,7 +213,8 @@
 		const v = dx / Math.max(1, e.timeStamp - startT);
 		const width = (e.currentTarget as HTMLElement).clientWidth;
 		if (Math.abs(dx) > width * 0.35 || Math.abs(v) > 0.8) {
-			decide({ state: dx > 0 ? 'approved' : 'skipped' });
+			if (dx > 0 && mustLook) openPile();
+			else decide({ state: dx > 0 ? 'approved' : 'skipped' });
 		}
 		dx = 0;
 	}
@@ -346,8 +362,14 @@
 					{t('feed.expires', { when: when(card.expires_at, i18n.lang) })}
 				</p>{/if}
 			{#if card.type === 'approval'}
+				{#if mustLook}<p class="due long">
+						{t('feed.check.mustShorten', { who: maxFor, max: maxChars })}
+					</p>{/if}
 				<div class="actions three">
-					<button class="btn primary" disabled={busy} onclick={() => decide({ state: 'approved' })}
+					<button
+						class="btn primary"
+						disabled={busy || mustLook}
+						onclick={() => decide({ state: 'approved' })}
 						>{offerList ? t('feed.check.save') : t('feed.check.approveAll')}</button
 					>
 					<button class="btn" disabled={busy} onclick={openPile}>{t('feed.check.look')}</button>
@@ -456,7 +478,13 @@
 		<ul class="pile">
 			{#each pile as c (c.id)}
 				<li class:skipped={skip[c.id]}>
-					<CardView card={c} bind:edits={edits[c.id]} editing={editing === c.id} />
+					<CardView
+						card={c}
+						bind:edits={edits[c.id]}
+						editing={editing === c.id}
+						{maxChars}
+						{maxFor}
+					/>
 					<div class="row">
 						<button
 							class="btn"
@@ -478,7 +506,7 @@
 			{/each}
 		</ul>
 		{#snippet footer()}
-			<button class="btn primary wide" disabled={busy} onclick={sendChoices}
+			<button class="btn primary wide" disabled={busy || tooLong} onclick={sendChoices}
 				>{offerList
 					? pile.every((c) => skip[c.id])
 						? t('feed.check.dontSave')
@@ -665,6 +693,10 @@
 	.body {
 		margin: var(--space-1) 0 0;
 		white-space: pre-line;
+	}
+	.due.long {
+		color: var(--danger);
+		font-weight: 600;
 	}
 	.due,
 	.done {

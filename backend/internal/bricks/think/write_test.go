@@ -247,3 +247,42 @@ func TestWriteTopicsTakeTurns(t *testing.T) {
 		t.Fatalf("topics %v", got)
 	}
 }
+
+// A brick further down takes short texts only (Bluesky: 300 characters):
+// the model is told, a longer text goes back once, and what is still too
+// long is cut after a whole sentence.
+func TestWriteKeepsToTheLimit(t *testing.T) {
+	long := "Our sourdough rests for a full day. " + strings.Repeat("It is worth the wait. ", 5)
+	m := &model{f: func(_ string, _ []string, call int) string {
+		if call == 1 {
+			return fmt.Sprintf(`{"subject":"","body":%q}`, long)
+		}
+		return `{"subject":"","body":"Our sourdough rests for a full day."}`
+	}}
+	rc := runCtx(t, "think.write", m)
+	rc.TextLimit = func(context.Context) (int, string) { return 60, "Bluesky" }
+	cfg := engine.Config{"what": "a post about our bread", "tone": 0.5, "mode": "all"}
+	out, err := think.Write.Run(context.Background(), rc, nil, cfg)
+	if err != nil || out[0].Text("body") != "Our sourdough rests for a full day." || len(m.reqs) != 2 {
+		t.Fatalf("draft %v %+v, %d calls", err, out, len(m.reqs))
+	}
+	if !strings.Contains(m.reqs[0].System, "at most 60 characters") || !strings.Contains(m.reqs[1].Messages[2].Content, "at most 60 fit") {
+		t.Fatalf("the model wasn't told: %+v", m.reqs[1].Messages)
+	}
+
+	// The model stays too long: cut after the last sentence that fits.
+	m = &model{f: func(string, []string, int) string { return fmt.Sprintf(`{"subject":"","body":%q}`, long) }}
+	rc = runCtx(t, "think.write", m)
+	rc.TextLimit = func(context.Context) (int, string) { return 60, "Bluesky" }
+	out, err = think.Write.Run(context.Background(), rc, nil, cfg)
+	if err != nil || out[0].Text("body") != "Our sourdough rests for a full day. It is worth the wait." || len(m.reqs) != 2 {
+		t.Fatalf("cut: %v %q, %d calls", err, out[0].Text("body"), len(m.reqs))
+	}
+
+	// No limit: nothing about length is said or done.
+	m = &model{f: func(string, []string, int) string { return fmt.Sprintf(`{"subject":"","body":%q}`, long) }}
+	out, err = think.Write.Run(context.Background(), runCtx(t, "think.write", m), nil, cfg)
+	if err != nil || out[0].Text("body") != strings.TrimSpace(long) || strings.Contains(m.reqs[0].System, "characters, spaces") {
+		t.Fatalf("no limit: %v %q", err, out[0].Text("body"))
+	}
+}

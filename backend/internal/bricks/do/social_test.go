@@ -421,3 +421,30 @@ func TestSocialPostsWithoutAWebhook(t *testing.T) {
 		t.Fatalf("%d hooks for a local address", n)
 	}
 }
+
+// The strictest network sets how long a post may be. A longer one is
+// refused before anything is made at Posta.
+func TestSocialTextLimit(t *testing.T) {
+	e := setupSocial(t, false)
+	ctx := context.Background()
+	if n, who := e.brick.TextLimit(ctx, e.rc, engine.Config{"channels": []any{"11", "12"}}); n != 300 || who != "Bluesky" {
+		t.Fatalf("Bluesky and Instagram: %d %q", n, who)
+	}
+	if n, _ := e.brick.TextLimit(ctx, e.rc, engine.Config{"channels": []any{"12"}}); n != 0 {
+		t.Fatalf("Instagram alone: %d", n)
+	}
+
+	in := drafts(1)
+	in[0].Set("body", strings.Repeat("Brötchen ", 36), engine.TrustExtracted) // 323 characters
+	_, err := e.run(t, in, map[string]any{})
+	if err == nil || !errors.Is(err, queue.ErrPermanent) || !strings.Contains(err.Error(), "323 characters, but Bluesky takes at most 300") {
+		t.Fatalf("err: %v", err)
+	}
+	if posts := e.fake.Posts(); len(posts) != 0 {
+		t.Fatalf("posted anyway: %+v", posts)
+	}
+	in[0].Set("body", strings.Repeat("Brötchen ", 33), engine.TrustExtracted) // 296
+	if _, err := e.run(t, in, map[string]any{}); err != nil || len(e.fake.Posts()) != 1 {
+		t.Fatalf("a post that fits: %v", err)
+	}
+}
