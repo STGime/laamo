@@ -175,6 +175,10 @@ export const en = {
 	'feed.check.look': 'Look through',
 	'feed.check.skipAll': 'Skip all',
 	'feed.check.edit': 'Edit',
+	'feed.check.chars': '{n} of {max} characters ({who})',
+	'feed.check.tooLong': '{over} characters too many for {who}. Shorten the text.',
+	'feed.check.mustShorten':
+		'A text is too long for {who} (at most {max} characters). Look through and shorten it.',
 	'feed.check.done': 'Send my choices',
 	'feed.check.approve': 'Approve',
 	'feed.pick.title': 'Pick the ones you want',

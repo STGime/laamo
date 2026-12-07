@@ -330,6 +330,8 @@ func (e *Engine) Execute(ctx context.Context, runID string) error {
 		if rc.TestMode && len(pile) > TestModeMaxCards && b.ShapeFor(b.Config(sb.Config)) == catalog.ShapeAct {
 			pile = pile[:TestModeMaxCards]
 		}
+		rest := stack.Bricks[i+1:]
+		rc.TextLimit = func(ctx context.Context) (int, string) { return e.textLimit(ctx, rc, rest) }
 		out, stepErr := e.runStep(ctx, rc, &r, steps, i, sb, b, pile)
 		if stepErr != nil {
 			var se *stepError

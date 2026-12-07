@@ -424,6 +424,17 @@ func (s *Service) As(token string) *User {
 	return &User{Token: token, URL: s.Partner.URL, HTTP: s.Partner.HTTP, Poll: s.Poll}
 }
 
+// captionMax is the longest caption each network takes, as Posta enforces
+// it (its API reference; the tightest of a post's networks wins).
+var captionMax = map[string]int{
+	"twitter": 280, "x": 280, "bluesky": 300, "threads": 500, "pinterest": 500,
+	"instagram": 2200, "tiktok": 2200, "linkedin": 3000, "youtube": 5000, "facebook": 63206,
+}
+
+// CaptionMax is the longest caption a network takes, in characters; 0 when
+// the network isn't known.
+func CaptionMax(platform string) int { return captionMax[strings.ToLower(platform)] }
+
 // Platform is a social network Posta can connect right now.
 type Platform struct {
 	ID            string `json:"id"`
