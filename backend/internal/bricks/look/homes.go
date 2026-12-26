@@ -56,6 +56,9 @@ const (
 	maxCombineSteps = 5000
 	isoDay          = "2006-01-02"
 	wideRadiusKM    = 50 // a region: as far as Holidu goes
+	// inPlaceKM: a set this close to the town asked for is in it. The
+	// search goes further out, and what it finds there comes after.
+	inPlaceKM = 3
 )
 
 // house is one home with what it costs the family it would be for.
@@ -73,6 +76,21 @@ type homeSet struct {
 	total    int
 	apartKM  float64 // between the two furthest apart
 	rank     float64 // lower is better
+	// awayKM: from the place asked for to the middle of the homes. outside:
+	// the place is a town and these homes are in the next one.
+	awayKM  float64
+	outside bool
+}
+
+// better: sets in the place asked for first, then the best.
+func (set homeSet) better(o homeSet) int {
+	switch {
+	case set.outside == o.outside:
+		return cmp.Compare(set.rank, o.rank)
+	case o.outside:
+		return -1
+	}
+	return 1
 }
 
 type homeSpot struct {
@@ -123,7 +141,7 @@ func (f FindHomes) Run(ctx context.Context, rc *engine.RunContext, _ []engine.Ca
 		return nil, err
 	}
 
-	s := &homeSearch{finder: f.Homes, rc: rc, parties: parties, nights: nightsBetween(from, to),
+	s := &homeSearch{finder: f.Homes, rc: rc, parties: parties, nights: nightsBetween(from, to), centres: spots,
 		country: cmp.Or(geo.Country(profileText(rc, "city"), rc.Workspace.Timezone), "DE"), locale: "en-GB",
 		found: map[homeKey][]map[string]house{}}
 	if rc.Workspace.Locale == "de" {
@@ -278,6 +296,9 @@ type homeSearch struct {
 	mu            sync.Mutex
 	calls, failed int
 	found         map[homeKey][]map[string]house // per family, by offer id
+	// centres: the places asked for, by area. A second look searches around
+	// other spots; how far a set is from its place is counted from here.
+	centres []homeSpot
 }
 
 // run makes at most budget searches, in order, a few at a time.
@@ -436,6 +457,9 @@ func (s *homeSearch) sets(apart float64, maxPrice int) []homeSet {
 			combine(near, apart, func(homes []house) bool {
 				set := homeSet{area: key.area, from: from, to: from.AddDate(0, 0, s.nights), homes: slices.Clone(homes)}
 				set.score(apart)
+				if key.area < len(s.centres) {
+					set.place(s.centres[key.area])
+				}
 				if maxPrice == 0 || set.total <= maxPrice {
 					out = append(out, set)
 				}
@@ -445,7 +469,7 @@ func (s *homeSearch) sets(apart float64, maxPrice int) []homeSet {
 		}
 	}
 	slices.SortFunc(out, func(a, b homeSet) int {
-		return cmp.Or(cmp.Compare(a.rank, b.rank), a.from.Compare(b.from), cmp.Compare(a.homes[0].ID, b.homes[0].ID),
+		return cmp.Or(a.better(b), a.from.Compare(b.from), cmp.Compare(a.homes[0].ID, b.homes[0].ID),
 			cmp.Compare(a.homes[1].ID, b.homes[1].ID))
 	})
 	return out
@@ -472,6 +496,18 @@ func (set *homeSet) score(apart float64) {
 		}
 	}
 	set.rank = float64(set.total) * (1 + 0.15*set.apartKM/apart + bad/float64(len(set.homes)))
+}
+
+// place says how far the set is from the place asked for. A region ("the
+// west coast") has no middle that matters: nothing in it is outside.
+func (set *homeSet) place(centre homeSpot) {
+	var lat, lon float64
+	for _, h := range set.homes {
+		lat, lon = lat+h.lat, lon+h.lon
+	}
+	n := float64(len(set.homes))
+	set.awayKM = osm.DistanceM(centre.lat, centre.lon, lat/n, lon/n) / 1000
+	set.outside = centre.radius < wideRadiusKM && set.awayKM > inPlaceKM
 }
 
 // combine calls yield with every choice of one home per family that are all
@@ -541,7 +577,7 @@ func pickSets(sets []homeSet, want int) []homeSet {
 	pass(0, true)
 	pass(0, false)
 	pass(1, false)
-	slices.SortStableFunc(out, func(a, b homeSet) int { return cmp.Compare(a.rank, b.rank) })
+	slices.SortStableFunc(out, func(a, b homeSet) int { return a.better(b) })
 	return out
 }
 
@@ -602,7 +638,12 @@ func homeCard(set homeSet, parties []party, area string, de bool) engine.Card {
 	}
 
 	c := engine.Card{Kind: "homes"}
-	c.Set("title", fmt.Sprintf(say("%d homes near %s, %s", "%d Häuser bei %s, %s"), len(set.homes), area, dates), engine.TrustExtracted)
+	title := fmt.Sprintf(say("%d homes near %s, %s", "%d Häuser bei %s, %s"), len(set.homes), area, dates)
+	if set.outside {
+		// Not in the town asked for: the card says how far it is.
+		title = fmt.Sprintf(say("%d homes %d km from %s, %s", "%d Häuser %d km von %s, %s"), len(set.homes), int(math.Round(set.awayKM)), area, dates)
+	}
+	c.Set("title", title, engine.TrustExtracted)
 	c.Set("price", money(set.total, set.homes[0].Currency, de), engine.TrustExtracted)
 	c.Set("date", dates, engine.TrustExtracted)
 	c.Set("place", area, engine.TrustUser)
