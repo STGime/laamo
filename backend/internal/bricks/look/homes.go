@@ -580,6 +580,9 @@ func homeCard(set homeSet, parties []party, area string, de bool) engine.Card {
 				m[k] = float64(v)
 			}
 		}
+		if id := h.PhotoID(); id != "" {
+			m["photo"] = id
+		}
 		if h.Rating > 0 {
 			m["rating"] = math.Round(h.Rating*10) / 10
 		}

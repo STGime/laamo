@@ -5,6 +5,7 @@
 	import { mailto, safeURL } from '#lib/links.ts';
 	import { columnLabel, morePictures, osmSource, READING } from '#lib/lists.ts';
 	import { homesOf, pinsOf } from '#lib/homes.ts';
+	import HomePhoto from './HomePhoto.svelte';
 	import MapThumb from './MapThumb.svelte';
 	import Picture from './Picture.svelte';
 
@@ -185,6 +186,7 @@
 			<ul class="homes">
 				{#each homes as h, i (i)}
 					<li>
+						{#if h.photo}<HomePhoto id={h.photo} alt={h.name} />{/if}
 						<p class="line"><strong>{h.for}</strong><strong>{h.price}</strong></p>
 						{#if h.url}<a href={h.url} target="_blank" rel="noopener noreferrer nofollow"
 								>{h.name || t('homes.open')} ↗</a

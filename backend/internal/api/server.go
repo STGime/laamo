@@ -42,6 +42,7 @@ type Server struct {
 	chat   ChatSender
 	maps   MapMaker
 	blobs  engine.Blobs
+	photos HomePhotos
 	// The waiting list (marketing site), its spam check and limits.
 	waitlist *waitlist.Service
 	wlProof  *proof.Checker
@@ -85,6 +86,13 @@ type Deps struct {
 	// Push sends notifications (Web Push). Optional: off without it. New
 	// Feed cards are announced by the store (push.Wrap), not by the api.
 	Push *push.Notifier
+	// HomePhotos: photos on holiday home cards. Optional: none without it.
+	HomePhotos HomePhotos
+}
+
+// HomePhotos fetches holiday homes' photos (holidu.Photos).
+type HomePhotos interface {
+	Photo(ctx context.Context, id string) ([]byte, error)
 }
 
 // MapMaker draws a small map with a pin.
@@ -103,6 +111,7 @@ func NewServer(d Deps) *Server {
 	return &Server{cfg: d.Config, store: d.Store, auth: d.Auth, http: &http.Client{Timeout: 3 * time.Second}, log: d.Log,
 		resume: d.Resume, events: d.Events, queue: d.Queue, demo: d.Demo, keys: d.Keys, chat: d.Chat, maps: d.Maps, blobs: d.Blobs,
 		push:     d.Push,
+		photos:   d.HomePhotos,
 		posta:    d.Posta,
 		waitlist: d.Waitlist, wlProof: &proof.Checker{Scope: "waitlist", Secret: []byte(d.Config.DemoSecret), Bits: waitlistBits}}
 }

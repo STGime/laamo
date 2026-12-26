@@ -14,6 +14,7 @@ import (
 
 	"github.com/STGime/laamo/backend/internal/api"
 	"github.com/STGime/laamo/backend/internal/engine"
+	"github.com/STGime/laamo/backend/internal/holidu"
 	"github.com/STGime/laamo/backend/internal/osm"
 	"github.com/STGime/laamo/backend/internal/store"
 	"github.com/STGime/laamo/backend/internal/store/memory"
@@ -370,5 +371,47 @@ func TestImage(t *testing.T) {
 	}
 	if r := must(e.client(t, "anna").GetImageWithResponse(ctx, &api.GetImageParams{Path: "images/../../etc/passwd"})); r.StatusCode() == 200 {
 		t.Fatal("odd path served")
+	}
+}
+
+type fakePhotos struct{}
+
+func (fakePhotos) Photo(_ context.Context, id string) ([]byte, error) {
+	switch id[0] {
+	case 'a':
+		return []byte("JPEG"), nil
+	case 'b':
+		return nil, holidu.ErrNoPhoto
+	}
+	return nil, holidu.ErrBusy
+}
+
+func TestHomePhoto(t *testing.T) {
+	st := memory.New()
+	srv := httptest.NewServer(api.NewServer(api.Deps{Store: st, Auth: fakeAuth{"anna": anna}, HomePhotos: fakePhotos{}}).Handler())
+	t.Cleanup(srv.Close)
+	const rest = "5f36b57-7d80-4433-9d92-67858cb55775"
+	get := func(who, id string) (int, string) {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/api/home-photo?id="+id, nil)
+		if who != "" {
+			req.Header.Set("Authorization", "Bearer "+who)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		return res.StatusCode, res.Header.Get("Content-Type")
+	}
+	if code, kind := get("anna", "a"+rest); code != 200 || kind != "image/jpeg" {
+		t.Errorf("%d %s", code, kind)
+	}
+	for id, want := range map[string]int{"b" + rest: 404, "c" + rest: 503, "https://evil.com/x.jpg": 400} {
+		if code, _ := get("anna", id); code != want {
+			t.Errorf("%s: %d, want %d", id, code, want)
+		}
+	}
+	if code, _ := get("", "a"+rest); code != 401 {
+		t.Errorf("signed out: %d", code)
 	}
 }

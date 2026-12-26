@@ -10,6 +10,7 @@ export interface Home {
 	guests: number | null;
 	bedrooms: number | null;
 	rating: number | null;
+	photo: string; // id of the main photo, or ""
 	at: string; // "lat,lon", or ""
 }
 
@@ -34,6 +35,7 @@ export function homesOf(v: unknown): Home[] {
 				guests: num('guests'),
 				bedrooms: num('bedrooms'),
 				rating: num('rating'),
+				photo: /^[0-9a-f-]{36}$/.test(text('photo')) ? text('photo') : '',
 				at: lat !== null && lon !== null ? `${lat.toFixed(5)},${lon.toFixed(5)}` : ''
 			}
 		];

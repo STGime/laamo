@@ -22,6 +22,7 @@ import (
 	"github.com/STGime/laamo/backend/internal/crypto"
 	"github.com/STGime/laamo/backend/internal/demo"
 	eb "github.com/STGime/laamo/backend/internal/eurobase"
+	"github.com/STGime/laamo/backend/internal/holidu"
 	"github.com/STGime/laamo/backend/internal/llm"
 	"github.com/STGime/laamo/backend/internal/mail"
 	"github.com/STGime/laamo/backend/internal/osm"
@@ -74,16 +75,17 @@ func main() {
 		Resume: func(ctx context.Context, runID string) error {
 			return client.RPC(ctx, "resume_waiting_runs", map[string]any{"p_run": runID}, nil)
 		},
-		Events:   events,
-		Queue:    qeb.New(client),
-		Demo:     demoService(cfg, log),
-		Keys:     keys,
-		Chat:     &chat.Sender{},
-		Maps:     mapMaker(cfg),
-		Blobs:    eb.Blobs{Client: client, Prefix: "laamo/"},
-		Push:     notifier,
-		Posta:    postaService(cfg, log),
-		Waitlist: &waitlist.Service{Store: st, Mail: mailSender(cfg, log), SiteURL: cfg.SiteURL, Log: log},
+		Events:     events,
+		Queue:      qeb.New(client),
+		Demo:       demoService(cfg, log),
+		Keys:       keys,
+		Chat:       &chat.Sender{},
+		Maps:       mapMaker(cfg),
+		HomePhotos: holidu.Photos{},
+		Blobs:      eb.Blobs{Client: client, Prefix: "laamo/"},
+		Push:       notifier,
+		Posta:      postaService(cfg, log),
+		Waitlist:   &waitlist.Service{Store: st, Mail: mailSender(cfg, log), SiteURL: cfg.SiteURL, Log: log},
 	})
 
 	srv := &http.Server{

@@ -24,6 +24,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/STGime/laamo/backend/internal/bricks/do"
+	"github.com/STGime/laamo/backend/internal/holidu"
 	"github.com/STGime/laamo/backend/internal/osm"
 	"github.com/STGime/laamo/backend/internal/store"
 )
@@ -866,6 +867,23 @@ func (s *Server) pinMap(ctx context.Context, in string) (GetMapResponseObject, e
 	}
 	return GetMap200ImagejpegResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
 		Headers: GetMap200ResponseHeaders{CacheControl: new("private, max-age=604800")}}, nil
+}
+
+// GetHomePhoto passes on a holiday home's photo.
+func (s *Server) GetHomePhoto(ctx context.Context, req GetHomePhotoRequestObject) (GetHomePhotoResponseObject, error) {
+	if s.photos == nil {
+		return GetHomePhoto503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "home photos are off"))}, nil
+	}
+	img, err := s.photos.Photo(ctx, req.Params.Id.String())
+	if errors.Is(err, holidu.ErrNoPhoto) {
+		return GetHomePhoto404JSONResponse{NotFoundJSONResponse(apiErr(ErrorCodeNotFound, "photo not found"))}, nil
+	}
+	if err != nil {
+		s.log.Warn("home photo", "err", err)
+		return GetHomePhoto503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "Holidu didn't answer"))}, nil
+	}
+	return GetHomePhoto200ImagejpegResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
+		Headers: GetHomePhoto200ResponseHeaders{CacheControl: new("private, max-age=604800")}}, nil
 }
 
 // GetImage serves a picture from Draw a picture, to members of the

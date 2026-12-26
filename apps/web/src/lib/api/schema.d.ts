@@ -398,6 +398,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/home-photo': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only */
+		get: operations['getHomePhoto'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/map': {
 		parameters: {
 			query?: never;
@@ -2346,6 +2363,32 @@ export interface operations {
 				};
 			};
 			404: components['responses']['NotFound'];
+		};
+	};
+	getHomePhoto: {
+		parameters: {
+			query: {
+				/** @description The photo field of a home on a card */
+				id: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The photo */
+			200: {
+				headers: {
+					'Cache-Control'?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'image/jpeg': string;
+				};
+			};
+			404: components['responses']['NotFound'];
+			503: components['responses']['Unavailable'];
 		};
 	};
 	getMap: {

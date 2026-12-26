@@ -89,7 +89,8 @@ func ids(c engine.Card) string {
 
 func TestFindHomes(t *testing.T) {
 	f := &fakeHomes{list: []home{
-		{id: "a", north: 0, guests: 2, price: 800}, {id: "b", north: 300, guests: 4, price: 900}, {id: "c", north: 600, guests: 6, price: 1000},
+		{id: "a", north: 0, guests: 2, price: 800}, {id: "b", north: 300, guests: 4, price: 900}, {id: "c", north: 600, guests: 6, price: 1000,
+			image: "https://img.holidu.com/images/85f36b57-7d80-4433-9d92-67858cb55775/l.jpg"},
 		// Cheaper, but too far from the others.
 		{id: "far", north: 5000, guests: 6, price: 100},
 		// Outside the area asked for altogether.
@@ -110,7 +111,7 @@ func TestFindHomes(t *testing.T) {
 		}
 	}
 	h := c.Fields["homes"].([]any)[2].(map[string]any)
-	if h["for"] != "5 adults" || h["price"] != "€1,000" || h["guests"] != 6.0 || h["url"] != "https://www.holidu.de/d/c" {
+	if h["for"] != "5 adults" || h["price"] != "€1,000" || h["guests"] != 6.0 || h["photo"] != "85f36b57-7d80-4433-9d92-67858cb55775" || h["url"] != "https://www.holidu.de/d/c" {
 		t.Errorf("home %+v", h)
 	}
 	for _, q := range f.got {

@@ -11,11 +11,13 @@ describe('homes on a card', () => {
 				url: 'https://www.holidu.de/d/1',
 				lat: 55.5,
 				lon: 8.1,
-				guests: 4
+				guests: 4,
+				photo: '85f36b57-7d80-4433-9d92-67858cb55775'
 			},
 			{ name: 'Klithus', url: 'https://www.holidu.de/d/2', lat: 55.6, lon: 8.2, rating: 9.1 }
 		]);
 		expect(homes[0]).toMatchObject({ for: '2 adults', guests: 4, bedrooms: null });
+		expect(homes.map((h) => h.photo)).toEqual(['85f36b57-7d80-4433-9d92-67858cb55775', '']);
 		expect(homes[1].rating).toBe(9.1);
 		expect(pinsOf(homes)).toBe('55.50000,8.10000;55.60000,8.20000');
 	});
