@@ -2434,6 +2434,8 @@ export interface operations {
 				address?: string;
 				/** @description Several places on one map: "lat,lon" with ";" between them, at most 6 */
 				pins?: string;
+				/** @description With pins: what to write on each pin, one or two letters or digits each, with "," between them: "1,2,3" */
+				labels?: string;
 			};
 			header?: never;
 			path?: never;

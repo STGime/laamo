@@ -183,8 +183,10 @@ func (g *Geoapify) StaticMap(ctx context.Context, lat, lon float64) ([]byte, err
 	return body, nil
 }
 
-// PinMap is a small map like StaticMap that shows several places.
-func (g *Geoapify) PinMap(ctx context.Context, pins [][2]float64) ([]byte, error) {
+// PinMap is a small map like StaticMap that shows several places. labels,
+// when given, are written on the pins in order ("1", "2"): what is listed
+// next to the map can then say which pin it is.
+func (g *Geoapify) PinMap(ctx context.Context, pins [][2]float64, labels []string) ([]byte, error) {
 	if g.APIKey == "" {
 		return nil, ErrNotConfigured
 	}
@@ -198,6 +200,9 @@ func (g *Geoapify) PinMap(ctx context.Context, pins [][2]float64) ([]byte, error
 		south, north = min(south, p[0]), max(north, p[0])
 		west, east = min(west, p[1]), max(east, p[1])
 		markers[i] = fmt.Sprintf("lonlat:%.5f,%.5f;color:#ff3b5c;size:medium", p[1], p[0])
+		if i < len(labels) && labels[i] != "" {
+			markers[i] += ";text:" + labels[i] + ";contentcolor:#111111"
+		}
 	}
 	// Room around the pins, and never closer than about 300 m.
 	padLat, padLon := max((north-south)*0.3, 0.0015), max((east-west)*0.2, 0.003)

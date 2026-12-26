@@ -253,7 +253,10 @@ func (f *fakeMaps) StaticMap(_ context.Context, lat, lon float64) ([]byte, error
 	return []byte("JPEG"), nil
 }
 
-func (f *fakeMaps) PinMap(_ context.Context, pins [][2]float64) ([]byte, error) {
+func (f *fakeMaps) PinMap(_ context.Context, pins [][2]float64, labels []string) ([]byte, error) {
+	if len(labels) > 0 {
+		return fmt.Appendf(nil, "PINS %v %v", pins, labels), nil
+	}
 	return fmt.Appendf(nil, "PINS %v", pins), nil
 }
 
@@ -284,6 +287,15 @@ func TestMap(t *testing.T) {
 	}
 	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2")})); r.StatusCode() != 200 || string(r.Body) != "PINS [[55.5 8.1] [55.6 8.2]]" {
 		t.Fatalf("pins: %d %q", r.StatusCode(), r.Body)
+	}
+	// Numbered pins: what is listed next to the map says which is which.
+	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2"), Labels: new("1,3")})); r.StatusCode() != 200 || string(r.Body) != "PINS [[55.5 8.1] [55.6 8.2]] [1 3]" {
+		t.Fatalf("labels: %d %q", r.StatusCode(), r.Body)
+	}
+	for _, bad := range []string{"1", "1,2,3", "1,abc", "1,;", "1,2|x"} {
+		if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2"), Labels: &bad})); r.StatusCode() != 400 {
+			t.Fatalf("labels %q: %d", bad, r.StatusCode())
+		}
 	}
 	for _, bad := range []string{"x", "1,2;", "NaN,1", "99,1", "1,1;1,1;1,1;1,1;1,1;1,1;1,1"} {
 		if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: &bad})); r.StatusCode() != 400 {
