@@ -1,10 +1,12 @@
 <!--
   A small map with a pin for a business card. The picture comes from our
   server (the map service's key stays there) and loads when it's shown.
+  A tap opens the bigger map to look around on.
 -->
 <script lang="ts">
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/session.svelte.ts';
+	import MapViewer from './MapViewer.svelte';
 
 	// location: "lat,lon". Without it, address is looked up by the server.
 	// pins: several places on one map ("lat,lon;lat,lon").
@@ -17,22 +19,24 @@
 
 	let src = $state<string | null>(null);
 	let failed = $state(false);
+	let looking = $state(false);
+
+	// What the pins are, for the small map and the big one alike.
+	const place = $derived.by(() => {
+		const [lat, lon] = location ? location.split(',').map(Number) : [NaN, NaN];
+		if (pins) return { pins };
+		if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+		return address.trim() ? { address: address.trim().slice(0, 200) } : null;
+	});
 
 	$effect(() => {
-		const [lat, lon] = location ? location.split(',').map(Number) : [NaN, NaN];
-		const byPlace = Number.isFinite(lat) && Number.isFinite(lon);
-		if (!pins && !byPlace && !address.trim()) return;
+		const query = place;
+		if (!query) return;
 		let url: string | null = null;
 		let gone = false;
 		api
 			.GET('/map', {
-				params: {
-					query: pins
-						? { pins }
-						: byPlace
-							? { lat, lon }
-							: { address: address.trim().slice(0, 200) }
-				},
+				params: { query },
 				parseAs: 'blob'
 			})
 			.then(({ data }) => {
@@ -48,19 +52,39 @@
 	});
 </script>
 
-{#if src && !failed}
-	<a class="map" href={href ?? undefined} target="_blank" rel="noopener noreferrer nofollow">
+{#if src && !failed && place}
+	<button type="button" class="map" aria-label={t('map.open')} onclick={() => (looking = true)}>
 		<img {src} alt={t('osm.mapAlt')} width="560" height="200" loading="lazy" />
-	</a>
+		<span class="more" aria-hidden="true">{t('map.openShort')}</span>
+	</button>
+	<MapViewer bind:open={looking} {place} {href} />
 {/if}
 
 <style>
 	.map {
+		position: relative;
 		display: block;
+		width: 100%;
 		margin-top: var(--space-2);
+		padding: 0;
 		border: var(--border);
 		border-radius: var(--radius-control);
+		background: none;
 		overflow: hidden;
+		cursor: zoom-in;
+	}
+	.more {
+		position: absolute;
+		top: var(--space-2);
+		left: var(--space-2);
+		padding: var(--space-1) var(--space-2);
+		border: 2px solid var(--ink);
+		border-radius: var(--radius-control);
+		background: var(--white);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 700;
 	}
 	img {
 		display: block;

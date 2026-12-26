@@ -100,6 +100,8 @@ type MapMaker interface {
 	StaticMap(ctx context.Context, lat, lon float64) ([]byte, error)
 	// PinMap shows several places on one map.
 	PinMap(ctx context.Context, pins [][2]float64) ([]byte, error)
+	// ViewMap is the bigger map to look around on: the pins, seen from v.
+	ViewMap(ctx context.Context, pins [][2]float64, v osm.MapView) ([]byte, error)
 	// Geocode finds where an address is.
 	Geocode(ctx context.Context, q, lang string) (osm.Place, error)
 }
