@@ -416,6 +416,7 @@
 		color: var(--on-red);
 		font-size: var(--text-sm);
 		font-weight: 800;
+		line-height: 1;
 	}
 	.what {
 		display: flex;
