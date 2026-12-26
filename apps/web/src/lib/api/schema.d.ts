@@ -1391,10 +1391,10 @@ export interface components {
 		SetupQuestion: {
 			key: string;
 			/**
-			 * @description channels: the social accounts to post to; answer with their ids, comma separated
+			 * @description channels: the social accounts to post to; answer with their ids, comma separated. families: people per family with the children's ages in brackets, "2, 4 (6, 9)". stay: the first and the last day, "10.7.2027 – 17.7.2027".
 			 * @enum {string}
 			 */
-			kind: 'text' | 'select' | 'place' | 'list' | 'time' | 'channels';
+			kind: 'text' | 'select' | 'place' | 'list' | 'time' | 'channels' | 'families' | 'stay';
 			/** @description An About me fact (remembered for all helpers) */
 			profile: boolean;
 			text: string;

@@ -11,6 +11,8 @@
 	import { cities } from '#lib/cities.ts';
 	import { brickProgress, retrying } from '#lib/progress.ts';
 	import RunTicker from '#lib/components/RunTicker.svelte';
+	import FamiliesInput from '#lib/components/FamiliesInput.svelte';
+	import StayInput from '#lib/components/StayInput.svelte';
 
 	let tpl = $state<Schemas['ShelfTemplate'] | null>(null);
 	let answers = $state<Record<string, string>>({});
@@ -245,6 +247,18 @@
 							{:else}
 								<p class="hint">{t('loading')}</p>
 							{/if}
+						{:else if q.kind === 'families'}
+							<FamiliesInput
+								id="q-{q.key}"
+								value={answers[q.key] ?? ''}
+								onchange={(v) => (answers[q.key] = v)}
+							/>
+						{:else if q.kind === 'stay'}
+							<StayInput
+								id="q-{q.key}"
+								value={answers[q.key] ?? ''}
+								onchange={(v) => (answers[q.key] = v)}
+							/>
 						{:else if q.help}
 							<!-- A fact worth a sentence or two (e.g. my offer): room to say it. -->
 							<textarea
