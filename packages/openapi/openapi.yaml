@@ -729,11 +729,33 @@ paths:
           schema:
             type: string
             maxLength: 200
+        - name: big
+          in: query
+          description: The bigger map to look around on (560×420). Its view comes back in X-Map-View
+          schema:
+            type: boolean
+        - name: center
+          in: query
+          description: 'With big: the middle of the map, "lat,lon". Without it the map fits the pins'
+          schema:
+            type: string
+            maxLength: 40
+        - name: zoom
+          in: query
+          description: 'With big and center: how close, in half steps'
+          schema:
+            type: number
+            minimum: 3
+            maximum: 19
       responses:
         '200':
           description: The map
           headers:
             Cache-Control:
+              schema:
+                type: string
+            X-Map-View:
+              description: 'For a big map: what it shows, "lat,lon,zoom". The world is 512·2^zoom points wide'
               schema:
                 type: string
           content:

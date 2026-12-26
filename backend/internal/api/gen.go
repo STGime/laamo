@@ -1812,6 +1812,15 @@ type GetMapParams struct {
 
 	// Pins Several places on one map: "lat,lon" with ";" between them, at most 6
 	Pins *string `form:"pins,omitempty" json:"pins,omitempty"`
+
+	// Big The bigger map to look around on (560×420). Its view comes back in X-Map-View
+	Big *bool `form:"big,omitempty" json:"big,omitempty"`
+
+	// Center With big: the middle of the map, "lat,lon". Without it the map fits the pins
+	Center *string `form:"center,omitempty" json:"center,omitempty"`
+
+	// Zoom With big and center: how close, in half steps
+	Zoom *float32 `form:"zoom,omitempty" json:"zoom,omitempty"`
 }
 
 // DeletePushSubscriptionParams defines parameters for DeletePushSubscription.
@@ -5326,6 +5335,42 @@ func NewGetMapRequest(server string, params *GetMapParams) (*http.Request, error
 
 		}
 
+		if params.Big != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "big", *params.Big, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Center != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "center", *params.Center, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Zoom != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "zoom", *params.Zoom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -8794,6 +8839,7 @@ func (r ExportListZipResponse) ContentType() string {
 // GetMapResponse200Headers the declared response headers of an HTTP 200 response for GetMap
 type GetMapResponse200Headers struct {
 	CacheControl *string
+	XMapView     *string
 }
 
 type GetMapResponse struct {
@@ -12838,6 +12884,13 @@ func ParseGetMapResponse(rsp *http.Response) (*GetMapResponse, error) {
 			}
 			headers.CacheControl = &value
 		}
+		if values := rsp.Header.Values("X-Map-View"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Map-View", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XMapView = &value
+		}
 		response.Headers200 = &headers
 	}
 
@@ -15124,6 +15177,45 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pins"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pins", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "big" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "big", r.URL.Query(), &params.Big, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "big"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "big", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "center" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "center", r.URL.Query(), &params.Center, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "center"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "center", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "zoom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "zoom", r.URL.Query(), &params.Zoom, runtime.BindQueryParameterOptions{Type: "number", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zoom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zoom", Err: err})
 		}
 		return
 	}
@@ -17669,6 +17761,7 @@ type GetMapResponseObject interface {
 
 type GetMap200ResponseHeaders struct {
 	CacheControl *string
+	XMapView     *string
 }
 
 type GetMap200ImagejpegResponse struct {
@@ -17685,6 +17778,9 @@ func (response GetMap200ImagejpegResponse) VisitGetMapResponse(w http.ResponseWr
 	}
 	if response.Headers.CacheControl != nil {
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XMapView != nil {
+		w.Header().Set("X-Map-View", fmt.Sprint(*response.Headers.XMapView))
 	}
 	w.WriteHeader(200)
 

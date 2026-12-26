@@ -2400,6 +2400,12 @@ export interface operations {
 				address?: string;
 				/** @description Several places on one map: "lat,lon" with ";" between them, at most 6 */
 				pins?: string;
+				/** @description The bigger map to look around on (560×420). Its view comes back in X-Map-View */
+				big?: boolean;
+				/** @description With big: the middle of the map, "lat,lon". Without it the map fits the pins */
+				center?: string;
+				/** @description With big and center: how close, in half steps */
+				zoom?: number;
 			};
 			header?: never;
 			path?: never;
@@ -2411,6 +2417,8 @@ export interface operations {
 			200: {
 				headers: {
 					'Cache-Control'?: string;
+					/** @description For a big map: what it shows, "lat,lon,zoom". The world is 512·2^zoom points wide */
+					'X-Map-View'?: string;
 					[name: string]: unknown;
 				};
 				content: {
