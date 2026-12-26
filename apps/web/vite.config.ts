@@ -12,7 +12,10 @@ export default defineConfig(({ mode }) => {
 			sveltekit({
 				// The site (routes/(site)) is prerendered to HTML; every other path
 				// falls back to app.html, the browser-only app. The Go API serves data.
-				adapter: adapter({ fallback: 'app.html' })
+				adapter: adapter({ fallback: 'app.html' }),
+				// An open tab asks once a minute whether a newer app was
+				// deployed; the app layout then loads it on the next screen.
+				version: { pollInterval: 60_000 }
 			})
 		],
 		define: {
