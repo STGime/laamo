@@ -192,3 +192,63 @@ func ids(cards []engine.Card) []string {
 	}
 	return out
 }
+
+// One card for each place: the same pizzeria on its own site and on an
+// ordering portal is one result; the cheaper card stays and names the
+// other price. Near: the place goes to the model as a hard rule.
+func TestKeepOneEachAndNear(t *testing.T) {
+	m := &model{f: func(_ string, ids []string, _ int) string {
+		var s []string
+		for _, id := range ids {
+			s = append(s, fmt.Sprintf(`{"id":%q,"about":"pizza","score":8,"reason":"ok"}`, id))
+		}
+		return `{"cards":[` + strings.Join(s, ",") + `]}`
+	}}
+	card := func(id, name, price, address, link string) engine.Card {
+		c := engine.Card{ID: id, Kind: "web_result"}
+		c.Set("title", "page of "+name, engine.TrustUntrusted)
+		c.Set("url", link, engine.TrustUntrusted)
+		c.Set("price", price, engine.TrustExtracted)
+		if name != "" {
+			c.Set("name", name, engine.TrustExtracted)
+		}
+		if address != "" {
+			c.Set("address", address, engine.TrustExtracted)
+		}
+		return c
+	}
+	in := []engine.Card{
+		card("own", "Pizzeria La Strada", "8,00 €", "", "https://www.lastrada-bm.de/karte"),
+		card("portal", "La Strada", "6,50 €", "Lange Strasse 35, 31848 Bad Münder", "https://portal.example/la-strada"),
+		card("luigi", "Da Luigi", "8,90 €", "", "https://luigi.example"),
+		card("other", "La Strada", "7,00 €", "Hauptstr. 1, 47051 Duisburg", "https://lastrada-duisburg.example"),
+		card("same", "La Strada Bad Münder", "6,50 €", "", "https://third.example"),
+		card("noname", "", "9,00 €", "", "https://x.example"),
+		card("noname2", "", "9,50 €", "", "https://y.example"),
+	}
+	rc := runCtx(t, "think.keep", m)
+	cfg := map[string]any{"criteria": "have a price", "sort": "cheapest", "one_each": true, "near": "Bad Münder", "max": 10}
+	out, err := brickstest.Contract(t, "think.keep", think.Keep, rc, in, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(ids(out), ","); got != "portal,other,luigi,noname,noname2" {
+		t.Fatalf("one each, cheapest first: %s", got)
+	}
+	if also := out[0].Text("also"); also != "Also seen: 8,00 € (lastrada-bm.de)" {
+		t.Errorf("also = %q", also)
+	}
+	if out[1].Text("also") != "" {
+		t.Errorf("another town's La Strada took a price: %q", out[1].Text("also"))
+	}
+	if sys := m.reqs[0].System; !strings.Contains(sys, `in or near "Bad Münder"`) || !strings.Contains(sys, "doesn't say where it is") {
+		t.Errorf("near rule missing:\n%s", sys)
+	}
+
+	// Without the settings nothing changes.
+	m.reqs = nil
+	out, _ = brickstest.Contract(t, "think.keep", think.Keep, runCtx(t, "think.keep", m), in, map[string]any{"criteria": "x", "max": 10})
+	if len(out) != len(in) || strings.Contains(m.reqs[0].System, "in or near") {
+		t.Errorf("without the settings: %d cards", len(out))
+	}
+}
