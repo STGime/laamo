@@ -229,6 +229,7 @@
 		{#if offer}
 			<p class="price display">{price}</p>
 			{#if text('sizes')}<p class="facts">{text('sizes')}</p>{/if}
+			{#if text('also')}<p class="facts">{text('also')}</p>{/if}
 			{#if !business && text('address')}<p class="where">{text('address')}</p>{/if}
 		{/if}
 		{#if homes.length}
