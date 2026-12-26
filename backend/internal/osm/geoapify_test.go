@@ -44,6 +44,10 @@ func TestGeoapify(t *testing.T) {
 			return
 		}
 		calls = append(calls, r.URL.Path+" "+q.Get("categories")+" "+q.Get("name")+" "+q.Get("filter"))
+		if strings.HasPrefix(r.URL.Path, "/v1/tile/") {
+			_, _ = w.Write([]byte("PNG"))
+			return
+		}
 		switch r.URL.Path {
 		case "/v1/geocode/search":
 			_, _ = w.Write([]byte(`{"results":[{"formatted":"Leipzig, SN, Deutschland","lat":51.34,"lon":12.37}]}`))
@@ -107,6 +111,22 @@ func TestGeoapify(t *testing.T) {
 	}
 	if c := calls[len(calls)-1]; !strings.Contains(c, "rect:8.09600,55.49700,8.12400,55.51300") || strings.Count(c, "lonlat:") != 2 {
 		t.Fatalf("pins query %q", c)
+	}
+	// A tile of the map to look around on: fetched once, then kept.
+	before := len(calls)
+	for range 2 {
+		if img, err := g.Tile(ctx, 14, 8564, 5123); err != nil || string(img) != "PNG" {
+			t.Fatalf("tile %q %v", img, err)
+		}
+	}
+	if c := calls[len(calls)-1]; len(calls) != before+1 || !strings.HasPrefix(c, "/v1/tile/osm-bright-grey/14/8564/5123@2x.png") {
+		t.Fatalf("tile call %q (%d calls)", c, len(calls)-before)
+	}
+	calls = calls[:len(calls)-1] // the one tile call
+	for _, bad := range [][3]int{{2, 0, 0}, {19, 0, 0}, {14, 1 << 14, 0}, {14, 0, -1}} {
+		if _, err := g.Tile(ctx, bad[0], bad[1], bad[2]); err == nil {
+			t.Fatalf("tile %v accepted", bad)
+		}
 	}
 	calls = calls[:len(calls)-1]
 

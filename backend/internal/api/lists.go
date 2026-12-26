@@ -804,19 +804,34 @@ func deref[T any](p *T) T {
 	return *p
 }
 
-// GetMap: the small map on a business card. The map service's key stays
-// here; the app only gets the picture.
+// GetMap: the small map on a business card, or (big) the bigger one to
+// look around on. The map service's key stays here; the app only gets the
+// picture.
 func (s *Server) GetMap(ctx context.Context, req GetMapRequestObject) (GetMapResponseObject, error) {
 	if s.maps == nil {
 		return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "maps are off: the server has no GEOAPIFY_API_KEY"))}, nil
 	}
-	if pins := deref(req.Params.Pins); pins != "" {
-		return s.pinMap(ctx, pins)
+	bad := func(msg string) (GetMapResponseObject, error) {
+		return GetMap400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, msg))}, nil
 	}
-	var lat, lon float64
+	busy := func(err error) (GetMapResponseObject, error) {
+		s.log.Warn("map", "err", err)
+		return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+	}
+	var pins [][2]float64
+	several := false
 	switch address := strings.TrimSpace(deref(req.Params.Address)); {
+	case deref(req.Params.Pins) != "":
+		several = true
+		for p := range strings.SplitSeq(*req.Params.Pins, ";") {
+			at, ok := latLon(p)
+			if !ok || len(pins) == maxPins {
+				return bad("pins are up to 6 places on Earth: lat,lon;lat,lon")
+			}
+			pins = append(pins, at)
+		}
 	case req.Params.Lat != nil && req.Params.Lon != nil:
-		lat, lon = float64(*req.Params.Lat), float64(*req.Params.Lon)
+		pins = [][2]float64{{float64(*req.Params.Lat), float64(*req.Params.Lon)}}
 	case address != "":
 		// A card with an address but no coordinates (a price found on the
 		// web): look the address up. Only a street address gives a useful pin.
@@ -825,48 +840,81 @@ func (s *Server) GetMap(ctx context.Context, req GetMapRequestObject) (GetMapRes
 			return GetMap404JSONResponse{NotFoundJSONResponse(apiErr(ErrorCodeNotFound, "that address isn't on the map"))}, nil
 		}
 		if err != nil {
-			s.log.Warn("map: geocode", "err", err)
-			return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+			return busy(err)
 		}
-		lat, lon = place.Lat, place.Lon
+		pins = [][2]float64{{place.Lat, place.Lon}}
 	default:
-		return GetMap400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "give lat and lon, or an address"))}, nil
+		return bad("give lat and lon, or an address")
 	}
-	if lat < -90 || lat > 90 || lon < -180 || lon > 180 {
-		return GetMap400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "that isn't a place on Earth"))}, nil
+	if p := pins[0]; !(math.Abs(p[0]) <= 90 && math.Abs(p[1]) <= 180) {
+		return bad("that isn't a place on Earth")
 	}
-	img, err := s.maps.StaticMap(ctx, lat, lon)
+
+	var img []byte
+	var err error
+	if several {
+		img, err = s.maps.PinMap(ctx, pins)
+	} else {
+		img, err = s.maps.StaticMap(ctx, pins[0][0], pins[0][1])
+	}
 	if err != nil {
-		s.log.Warn("map", "err", err)
-		return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+		return busy(err)
 	}
 	return GetMap200ImagejpegResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
 		Headers: GetMap200ResponseHeaders{CacheControl: new("private, max-age=604800")}}, nil
 }
 
+// GetMapTile: one square of the map to look around on. The app puts them
+// side by side and moves them itself, so only new ground needs a request.
+// Signed in only, like the small map: tiles cost credits at the map service.
+func (s *Server) GetMapTile(ctx context.Context, req GetMapTileRequestObject) (GetMapTileResponseObject, error) {
+	if s.maps == nil {
+		return GetMapTile503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "maps are off: the server has no GEOAPIFY_API_KEY"))}, nil
+	}
+	z, x, y := req.Z, req.X, req.Y
+	if z < osm.MinTileZoom || z > osm.MaxTileZoom || x < 0 || y < 0 || x >= 1<<z || y >= 1<<z {
+		return GetMapTile400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "there is no such tile"))}, nil
+	}
+	img, err := s.maps.Tile(ctx, z, x, y)
+	if err != nil {
+		s.log.Warn("map tile", "err", err)
+		return GetMapTile503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+	}
+	// The ground doesn't change by the hour: the browser keeps a tile a week.
+	return GetMapTile200ImagepngResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
+		Headers: GetMapTile200ResponseHeaders{CacheControl: new("private, max-age=604800, immutable")}}, nil
+}
+
+// GetMapPin: where an address is, so the map to look around on can put a
+// pin there (a card with an address but no coordinates).
+func (s *Server) GetMapPin(ctx context.Context, req GetMapPinRequestObject) (GetMapPinResponseObject, error) {
+	if s.maps == nil {
+		return GetMapPin503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "maps are off: the server has no GEOAPIFY_API_KEY"))}, nil
+	}
+	address := strings.TrimSpace(req.Params.Address)
+	if address == "" {
+		return GetMapPin400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "give an address"))}, nil
+	}
+	place, err := s.maps.Geocode(ctx, address, "")
+	if errors.Is(err, osm.ErrNoPlace) {
+		return GetMapPin404JSONResponse{NotFoundJSONResponse(apiErr(ErrorCodeNotFound, "that address isn't on the map"))}, nil
+	}
+	if err != nil {
+		s.log.Warn("map pin", "err", err)
+		return GetMapPin503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+	}
+	return GetMapPin200JSONResponse{Lat: float32(place.Lat), Lon: float32(place.Lon)}, nil
+}
+
 // maxPins on one map: as many homes as Find homes together puts in a set.
 const maxPins = 6
 
-// pinMap: one map with several pins ("lat,lon;lat,lon").
-func (s *Server) pinMap(ctx context.Context, in string) (GetMapResponseObject, error) {
-	var pins [][2]float64
-	for p := range strings.SplitSeq(in, ";") {
-		a, b, _ := strings.Cut(p, ",")
-		lat, err1 := strconv.ParseFloat(a, 64)
-		lon, err2 := strconv.ParseFloat(b, 64)
-		// Written so that NaN is refused too.
-		if err1 != nil || err2 != nil || !(math.Abs(lat) <= 90 && math.Abs(lon) <= 180) || len(pins) == maxPins {
-			return GetMap400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "pins are up to 6 places on Earth: lat,lon;lat,lon"))}, nil
-		}
-		pins = append(pins, [2]float64{lat, lon})
-	}
-	img, err := s.maps.PinMap(ctx, pins)
-	if err != nil {
-		s.log.Warn("map", "err", err)
-		return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
-	}
-	return GetMap200ImagejpegResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
-		Headers: GetMap200ResponseHeaders{CacheControl: new("private, max-age=604800")}}, nil
+// latLon reads "lat,lon", a place on Earth. Written so that NaN is refused.
+func latLon(s string) ([2]float64, bool) {
+	a, b, _ := strings.Cut(s, ",")
+	lat, err1 := strconv.ParseFloat(strings.TrimSpace(a), 64)
+	lon, err2 := strconv.ParseFloat(strings.TrimSpace(b), 64)
+	return [2]float64{lat, lon}, err1 == nil && err2 == nil && math.Abs(lat) <= 90 && math.Abs(lon) <= 180
 }
 
 // GetHomePhoto passes on a holiday home's photo.

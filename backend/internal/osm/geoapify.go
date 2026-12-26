@@ -32,9 +32,13 @@ type Geoapify struct {
 
 	once  sync.Once
 	limit *search.Limiter
-	mu    sync.Mutex
-	cache map[string]cached
-	now   func() time.Time
+	// tileLimit: map tiles come a dozen at a time and Geoapify serves them
+	// so (20 at once, measured); the 5/s is for its search APIs.
+	tileLimit *search.Limiter
+	mu        sync.Mutex
+	cache     map[string]cached
+	tiles     map[string]cached
+	now       func() time.Time
 }
 
 // Broad: the categories to look through when the kind has no category of
@@ -47,7 +51,9 @@ var ErrNotConfigured = errors.New("osm: no Geoapify API key")
 func (g *Geoapify) init() {
 	g.once.Do(func() {
 		g.limit = search.NewLimiter(4) // under the free plan's 5/s
+		g.tileLimit = search.NewLimiter(25)
 		g.cache = map[string]cached{}
+		g.tiles = map[string]cached{}
 		if g.now == nil {
 			g.now = time.Now
 		}
@@ -105,7 +111,11 @@ const maxMaps = 200
 
 // raw makes one request (rate limited) and returns the body.
 func (g *Geoapify) raw(ctx context.Context, base, path string, q url.Values) ([]byte, error) {
-	if err := g.limit.Wait(ctx); err != nil {
+	return g.fetch(ctx, g.limit, base, path, q)
+}
+
+func (g *Geoapify) fetch(ctx context.Context, limit *search.Limiter, base, path string, q url.Values) ([]byte, error) {
+	if err := limit.Wait(ctx); err != nil {
 		return nil, err
 	}
 	q = maps.Clone(q)
@@ -207,6 +217,45 @@ func (g *Geoapify) PinMap(ctx context.Context, pins [][2]float64) ([]byte, error
 		return nil, err
 	}
 	g.remember(key, body, 7*24*time.Hour)
+	return body, nil
+}
+
+// Tile zooms the map to look around on goes through; MaxTiles: how many
+// tiles are kept here (about 50 kB each).
+const (
+	MinTileZoom, MaxTileZoom = 3, 18
+	maxTiles                 = 400
+)
+
+// Tile is one square of the map (PNG, 512×512 pixels for 256 points, so
+// it is sharp on phones) for the map to look around on: zoom z, column x
+// and row y as every web map counts them. Tiles are kept a week. They have
+// a rate limit of their own: one look at a map is a dozen tiles at once.
+func (g *Geoapify) Tile(ctx context.Context, z, x, y int) ([]byte, error) {
+	if g.APIKey == "" {
+		return nil, ErrNotConfigured
+	}
+	if z < MinTileZoom || z > MaxTileZoom || x < 0 || y < 0 || x >= 1<<z || y >= 1<<z {
+		return nil, fmt.Errorf("osm: no tile %d/%d/%d", z, x, y)
+	}
+	g.init()
+	key := fmt.Sprintf("%d/%d/%d", z, x, y)
+	g.mu.Lock()
+	if e, ok := g.tiles[key]; ok && g.now().Before(e.expires) {
+		g.mu.Unlock()
+		return e.val.([]byte), nil
+	}
+	g.mu.Unlock()
+	body, err := g.fetch(ctx, g.tileLimit, cmp.Or(g.MapsURL, "https://maps.geoapify.com"), "/v1/tile/osm-bright-grey/"+key+"@2x.png", url.Values{})
+	if err != nil {
+		return nil, err
+	}
+	g.mu.Lock()
+	if len(g.tiles) >= maxTiles {
+		g.tiles = map[string]cached{}
+	}
+	g.tiles[key] = cached{body, g.now().Add(7 * 24 * time.Hour)}
+	g.mu.Unlock()
 	return body, nil
 }
 
