@@ -84,6 +84,9 @@
 		color: var(--on-red);
 		font-size: var(--text-sm);
 		font-variant-numeric: tabular-nums;
+		/* The line's own height would push the number below the middle. */
+		line-height: 1;
+		vertical-align: 0.1em;
 	}
 	.note {
 		margin-top: var(--space-2);
