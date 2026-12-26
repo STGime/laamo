@@ -1806,15 +1806,11 @@ type GetMapParams struct {
 
 	// Pins Several places on one map: "lat,lon" with ";" between them, at most 6
 	Pins *string `form:"pins,omitempty" json:"pins,omitempty"`
+}
 
-	// Big The bigger map to look around on (560×420). Its view comes back in X-Map-View
-	Big *bool `form:"big,omitempty" json:"big,omitempty"`
-
-	// Center With big: the middle of the map, "lat,lon". Without it the map fits the pins
-	Center *string `form:"center,omitempty" json:"center,omitempty"`
-
-	// Zoom With big and center: how close, in half steps
-	Zoom *float32 `form:"zoom,omitempty" json:"zoom,omitempty"`
+// GetMapPinParams defines parameters for GetMapPin.
+type GetMapPinParams struct {
+	Address string `form:"address" json:"address"`
 }
 
 // DeletePushSubscriptionParams defines parameters for DeletePushSubscription.
@@ -2371,6 +2367,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /map (the `GetMap` operationId).
 	GetMap(ctx context.Context, params *GetMapParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMapPin Where an address is, for a pin on the map to look around on. Signed in only
+	//
+	// Corresponds with GET /map/pin (the `GetMapPin` operationId).
+	GetMapPin(ctx context.Context, params *GetMapPinParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMapTile One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture
+	//
+	// Corresponds with GET /map/tile/{z}/{x}/{y} (the `GetMapTile` operationId).
+	GetMapTile(ctx context.Context, z int, x int, y int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMe The signed-in user and their workspaces
 	//
@@ -3317,6 +3323,36 @@ func (c *Client) ExportListZip(ctx context.Context, listId ListId, reqEditors ..
 // Corresponds with GET /map (the `GetMap` operationId).
 func (c *Client) GetMap(ctx context.Context, params *GetMapParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMapRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMapPin Where an address is, for a pin on the map to look around on. Signed in only
+//
+// Corresponds with GET /map/pin (the `GetMapPin` operationId).
+func (c *Client) GetMapPin(ctx context.Context, params *GetMapPinParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMapPinRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMapTile One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture
+//
+// Corresponds with GET /map/tile/{z}/{x}/{y} (the `GetMapTile` operationId).
+func (c *Client) GetMapTile(ctx context.Context, z int, x int, y int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMapTileRequest(c.Server, z, x, y)
 	if err != nil {
 		return nil, err
 	}
@@ -5329,46 +5365,108 @@ func NewGetMapRequest(server string, params *GetMapParams) (*http.Request, error
 
 		}
 
-		if params.Big != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "big", *params.Big, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
 
-		if params.Center != nil {
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "center", *params.Center, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+	return req, nil
+}
+
+// NewGetMapPinRequest constructs an http.Request for the GetMapPin method
+func NewGetMapPinRequest(server string, params *GetMapPinParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/map/pin")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
 			}
-
-		}
-
-		if params.Zoom != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "zoom", *params.Zoom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMapTileRequest constructs an http.Request for the GetMapTile method
+func NewGetMapTileRequest(server string, z int, x int, y int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "z", z, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "x", x, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "y", y, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/map/tile/%s/%s/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -6837,6 +6935,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /map (the `GetMap` operationId).
 	GetMapWithResponse(ctx context.Context, params *GetMapParams, reqEditors ...RequestEditorFn) (*GetMapResponse, error)
+
+	// GetMapPinWithResponse Where an address is, for a pin on the map to look around on. Signed in only
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /map/pin (the `GetMapPin` operationId).
+	GetMapPinWithResponse(ctx context.Context, params *GetMapPinParams, reqEditors ...RequestEditorFn) (*GetMapPinResponse, error)
+
+	// GetMapTileWithResponse One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /map/tile/{z}/{x}/{y} (the `GetMapTile` operationId).
+	GetMapTileWithResponse(ctx context.Context, z int, x int, y int, reqEditors ...RequestEditorFn) (*GetMapTileResponse, error)
 
 	// GetMeWithResponse The signed-in user and their workspaces
 	//
@@ -8833,7 +8945,6 @@ func (r ExportListZipResponse) ContentType() string {
 // GetMapResponse200Headers the declared response headers of an HTTP 200 response for GetMap
 type GetMapResponse200Headers struct {
 	CacheControl *string
-	XMapView     *string
 }
 
 type GetMapResponse struct {
@@ -8887,6 +8998,143 @@ func (r GetMapResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMapResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMapPinResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Lat float32 `json:"lat"`
+		Lon float32 `json:"lon"`
+	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Unavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMapPinResponse) GetJSON200() *struct {
+	Lat float32 `json:"lat"`
+	Lon float32 `json:"lon"`
+} {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMapPinResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMapPinResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMapPinResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMapPinResponse) GetJSON503() *Unavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMapPinResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMapPinResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMapPinResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMapPinResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetMapTileResponse200Headers the declared response headers of an HTTP 200 response for GetMapTile
+type GetMapTileResponse200Headers struct {
+	CacheControl *string
+}
+
+type GetMapTileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetMapTileResponse200Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMapTileResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMapTileResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMapTileResponse) GetJSON503() *Unavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMapTileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMapTileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMapTileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMapTileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11041,6 +11289,32 @@ func (c *ClientWithResponses) GetMapWithResponse(ctx context.Context, params *Ge
 	return ParseGetMapResponse(rsp)
 }
 
+// GetMapPinWithResponse Where an address is, for a pin on the map to look around on. Signed in only
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /map/pin (the `GetMapPin` operationId).
+func (c *ClientWithResponses) GetMapPinWithResponse(ctx context.Context, params *GetMapPinParams, reqEditors ...RequestEditorFn) (*GetMapPinResponse, error) {
+	rsp, err := c.GetMapPin(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMapPinResponse(rsp)
+}
+
+// GetMapTileWithResponse One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /map/tile/{z}/{x}/{y} (the `GetMapTile` operationId).
+func (c *ClientWithResponses) GetMapTileWithResponse(ctx context.Context, z int, x int, y int, reqEditors ...RequestEditorFn) (*GetMapTileResponse, error) {
+	rsp, err := c.GetMapTile(ctx, z, x, y, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMapTileResponse(rsp)
+}
+
 // GetMeWithResponse The signed-in user and their workspaces
 //
 // Returns a wrapper object for the known response body format(s).
@@ -12878,12 +13152,115 @@ func ParseGetMapResponse(rsp *http.Response) (*GetMapResponse, error) {
 			}
 			headers.CacheControl = &value
 		}
-		if values := rsp.Header.Values("X-Map-View"); len(values) > 0 {
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetMapPinResponse parses an HTTP response from a GetMapPinWithResponse call
+func ParseGetMapPinResponse(rsp *http.Response) (*GetMapPinResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMapPinResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Lat float32 `json:"lat"`
+			Lon float32 `json:"lon"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMapTileResponse parses an HTTP response from a GetMapTileWithResponse call
+func ParseGetMapTileResponse(rsp *http.Response) (*GetMapTileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMapTileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetMapTileResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
 			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-Map-View", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			}
-			headers.XMapView = &value
+			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
 	}
@@ -14175,6 +14552,12 @@ type ServerInterface interface {
 	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	// (GET /map)
 	GetMap(w http.ResponseWriter, r *http.Request, params GetMapParams)
+	// GetMapPin Where an address is, for a pin on the map to look around on. Signed in only
+	// (GET /map/pin)
+	GetMapPin(w http.ResponseWriter, r *http.Request, params GetMapPinParams)
+	// GetMapTile One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture
+	// (GET /map/tile/{z}/{x}/{y})
+	GetMapTile(w http.ResponseWriter, r *http.Request, z int, x int, y int)
 	// GetMe The signed-in user and their workspaces
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -15175,47 +15558,85 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// ------------- Optional query parameter "big" -------------
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMap(w, r, params)
+	}))
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "big", r.URL.Query(), &params.Big, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "big"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "big", Err: err})
-		}
-		return
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
 	}
 
-	// ------------- Optional query parameter "center" -------------
+	handler.ServeHTTP(w, r)
+}
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "center", r.URL.Query(), &params.Center, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+// GetMapPin operation middleware
+func (siw *ServerInterfaceWrapper) GetMapPin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMapPinParams
+
+	// ------------- Required query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "center"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "center", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "zoom" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "zoom", r.URL.Query(), &params.Zoom, runtime.BindQueryParameterOptions{Type: "number", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zoom"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zoom", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
 		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetMap(w, r, params)
+		siw.Handler.GetMapPin(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMapTile operation middleware
+func (siw *ServerInterfaceWrapper) GetMapTile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "z" -------------
+	var z int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "z", r.PathValue("z"), &z, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "z", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "x" -------------
+	var x int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "x", r.PathValue("x"), &x, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "x", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "y" -------------
+	var y int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "y", r.PathValue("y"), &y, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "y", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMapTile(w, r, z, x, y)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16067,6 +16488,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/images", wrapper.GetImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/home-photo", wrapper.GetHomePhoto)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/map", wrapper.GetMap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/map/tile/{z}/{x}/{y}", wrapper.GetMapTile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/map/pin", wrapper.GetMapPin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/lists/{token}", wrapper.GetSharedList)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/places/{placeId}", wrapper.DeletePlace)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/places/{placeId}/test", wrapper.TestPlace)
@@ -17755,7 +18178,6 @@ type GetMapResponseObject interface {
 
 type GetMap200ResponseHeaders struct {
 	CacheControl *string
-	XMapView     *string
 }
 
 type GetMap200ImagejpegResponse struct {
@@ -17772,9 +18194,6 @@ func (response GetMap200ImagejpegResponse) VisitGetMapResponse(w http.ResponseWr
 	}
 	if response.Headers.CacheControl != nil {
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
-	}
-	if response.Headers.XMapView != nil {
-		w.Header().Set("X-Map-View", fmt.Sprint(*response.Headers.XMapView))
 	}
 	w.WriteHeader(200)
 
@@ -17816,6 +18235,167 @@ func (response GetMap404JSONResponse) VisitGetMapResponse(w http.ResponseWriter)
 type GetMap503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response GetMap503JSONResponse) VisitGetMapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapPinRequestObject struct {
+	Params GetMapPinParams
+}
+
+type GetMapPinResponseObject interface {
+	VisitGetMapPinResponse(w http.ResponseWriter) error
+}
+
+type GetMapPin200JSONResponse struct {
+	Lat float32 `json:"lat"`
+	Lon float32 `json:"lon"`
+}
+
+func (response GetMapPin200JSONResponse) VisitGetMapPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapPin400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetMapPin400JSONResponse) VisitGetMapPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapPin401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMapPin401JSONResponse) VisitGetMapPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapPin404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetMapPin404JSONResponse) VisitGetMapPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapPin503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response GetMapPin503JSONResponse) VisitGetMapPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapTileRequestObject struct {
+	Z int `json:"z"`
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+type GetMapTileResponseObject interface {
+	VisitGetMapTileResponse(w http.ResponseWriter) error
+}
+
+type GetMapTile200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetMapTile200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetMapTile200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetMapTile200ImagepngResponse) VisitGetMapTileResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetMapTile400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetMapTile400JSONResponse) VisitGetMapTileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapTile401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMapTile401JSONResponse) VisitGetMapTileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMapTile503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response GetMapTile503JSONResponse) VisitGetMapTileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19468,6 +20048,12 @@ type StrictServerInterface interface {
 	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	// (GET /map)
 	GetMap(ctx context.Context, request GetMapRequestObject) (GetMapResponseObject, error)
+	// GetMapPin Where an address is, for a pin on the map to look around on. Signed in only
+	// (GET /map/pin)
+	GetMapPin(ctx context.Context, request GetMapPinRequestObject) (GetMapPinResponseObject, error)
+	// GetMapTile One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture
+	// (GET /map/tile/{z}/{x}/{y})
+	GetMapTile(ctx context.Context, request GetMapTileRequestObject) (GetMapTileResponseObject, error)
 	// GetMe The signed-in user and their workspaces
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -20490,6 +21076,60 @@ func (sh *strictHandler) GetMap(w http.ResponseWriter, r *http.Request, params G
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMapResponseObject); ok {
 		if err := validResponse.VisitGetMapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMapPin operation middleware
+func (sh *strictHandler) GetMapPin(w http.ResponseWriter, r *http.Request, params GetMapPinParams) {
+	var request GetMapPinRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMapPin(ctx, request.(GetMapPinRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMapPin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMapPinResponseObject); ok {
+		if err := validResponse.VisitGetMapPinResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMapTile operation middleware
+func (sh *strictHandler) GetMapTile(w http.ResponseWriter, r *http.Request, z int, x int, y int) {
+	var request GetMapTileRequestObject
+
+	request.Z = z
+	request.X = x
+	request.Y = y
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMapTile(ctx, request.(GetMapTileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMapTile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMapTileResponseObject); ok {
+		if err := validResponse.VisitGetMapTileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -852,32 +852,58 @@ func (s *Server) GetMap(ctx context.Context, req GetMapRequestObject) (GetMapRes
 
 	var img []byte
 	var err error
-	var view *string
-	switch {
-	case deref(req.Params.Big):
-		v := osm.FitView(pins)
-		if c := deref(req.Params.Center); c != "" {
-			at, ok := latLon(c)
-			// Half steps, and no further than the map goes: what the app's
-			// + and − ask for, and nothing a typed address could add to.
-			zoom := math.Round(float64(deref(req.Params.Zoom))*2) / 2
-			if !ok || math.Abs(at[0]) > 85 || zoom < osm.MinZoom || zoom > osm.MaxZoom {
-				return bad("center is lat,lon on the map, zoom is 3 to 19")
-			}
-			v = osm.MapView{Lat: at[0], Lon: at[1], Zoom: zoom}
-		}
-		img, err = s.maps.ViewMap(ctx, pins, v)
-		view = new(fmt.Sprintf("%.5f,%.5f,%.1f", v.Lat, v.Lon, v.Zoom))
-	case several:
+	if several {
 		img, err = s.maps.PinMap(ctx, pins)
-	default:
+	} else {
 		img, err = s.maps.StaticMap(ctx, pins[0][0], pins[0][1])
 	}
 	if err != nil {
 		return busy(err)
 	}
 	return GetMap200ImagejpegResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
-		Headers: GetMap200ResponseHeaders{CacheControl: new("private, max-age=604800"), XMapView: view}}, nil
+		Headers: GetMap200ResponseHeaders{CacheControl: new("private, max-age=604800")}}, nil
+}
+
+// GetMapTile: one square of the map to look around on. The app puts them
+// side by side and moves them itself, so only new ground needs a request.
+// Signed in only, like the small map: tiles cost credits at the map service.
+func (s *Server) GetMapTile(ctx context.Context, req GetMapTileRequestObject) (GetMapTileResponseObject, error) {
+	if s.maps == nil {
+		return GetMapTile503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "maps are off: the server has no GEOAPIFY_API_KEY"))}, nil
+	}
+	z, x, y := req.Z, req.X, req.Y
+	if z < osm.MinTileZoom || z > osm.MaxTileZoom || x < 0 || y < 0 || x >= 1<<z || y >= 1<<z {
+		return GetMapTile400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "there is no such tile"))}, nil
+	}
+	img, err := s.maps.Tile(ctx, z, x, y)
+	if err != nil {
+		s.log.Warn("map tile", "err", err)
+		return GetMapTile503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+	}
+	// The ground doesn't change by the hour: the browser keeps a tile a week.
+	return GetMapTile200ImagepngResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
+		Headers: GetMapTile200ResponseHeaders{CacheControl: new("private, max-age=604800, immutable")}}, nil
+}
+
+// GetMapPin: where an address is, so the map to look around on can put a
+// pin there (a card with an address but no coordinates).
+func (s *Server) GetMapPin(ctx context.Context, req GetMapPinRequestObject) (GetMapPinResponseObject, error) {
+	if s.maps == nil {
+		return GetMapPin503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "maps are off: the server has no GEOAPIFY_API_KEY"))}, nil
+	}
+	address := strings.TrimSpace(req.Params.Address)
+	if address == "" {
+		return GetMapPin400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "give an address"))}, nil
+	}
+	place, err := s.maps.Geocode(ctx, address, "")
+	if errors.Is(err, osm.ErrNoPlace) {
+		return GetMapPin404JSONResponse{NotFoundJSONResponse(apiErr(ErrorCodeNotFound, "that address isn't on the map"))}, nil
+	}
+	if err != nil {
+		s.log.Warn("map pin", "err", err)
+		return GetMapPin503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+	}
+	return GetMapPin200JSONResponse{Lat: float32(place.Lat), Lon: float32(place.Lon)}, nil
 }
 
 // maxPins on one map: as many homes as Find homes together puts in a set.
