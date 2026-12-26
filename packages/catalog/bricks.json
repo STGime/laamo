@@ -538,6 +538,13 @@
       }
     },
     {
+      "key": "also",
+      "label": {
+        "en": "Also seen",
+        "de": "Auch gesehen"
+      }
+    },
+    {
       "key": "topic",
       "label": {
         "en": "Topic",
@@ -2265,11 +2272,56 @@
             }
           ],
           "advanced": true
+        },
+        {
+          "key": "near",
+          "type": "text",
+          "label": {
+            "en": "Only in or near",
+            "de": "Nur in oder bei"
+          },
+          "placeholder": {
+            "en": "Leipzig Plagwitz",
+            "de": "Leipzig Plagwitz"
+          },
+          "help": {
+            "en": "Drops what is somewhere else, and what doesn’t say where it is.",
+            "de": "Lässt weg, was woanders ist und was nicht sagt, wo es ist."
+          },
+          "pills": true,
+          "max_length": 120,
+          "advanced": true
+        },
+        {
+          "key": "one_each",
+          "type": "toggle",
+          "label": {
+            "en": "One card for each place",
+            "de": "Eine Karte je Ort oder Firma"
+          },
+          "help": {
+            "en": "The same business found on two websites becomes one card. Needs the name pulled out before.",
+            "de": "Dieselbe Firma auf zwei Websites wird eine Karte. Braucht davor den herausgezogenen Namen."
+          },
+          "default": false,
+          "advanced": true
         }
       ],
       "adds": [
         "score",
         "reason"
+      ],
+      "adds_if": [
+        {
+          "if": {
+            "one_each": [
+              true
+            ]
+          },
+          "fields": [
+            "also"
+          ]
+        }
       ]
     },
     {

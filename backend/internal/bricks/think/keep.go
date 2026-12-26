@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/STGime/laamo/backend/internal/engine"
 	"github.com/STGime/laamo/backend/internal/engine/tmpl"
@@ -60,6 +63,12 @@ var Keep = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, in 
 		roleRule = fmt.Sprintf(`The owner offers: %q. Then give "role", the card's business compared with the owner: "buyer" if it could buy that from the owner for its own work or to serve its own customers; "competitor" if it sells or provides that or something similar itself; else "other". Judge from what the business does whether it could use the offer: a buyer's page usually doesn't mention what it would buy. Example: if the owner sells coffee beans, a café or an office is a buyer, another coffee roastery is a competitor, a bike shop is other. `, cut(offer, 500))
 		roleFormat = `, "role": "buyer" | "competitor" | "other"`
 	}
+	// Near: only what is in or around this place. Without the rule a small
+	// model keeps a pizzeria 250 km away, because its page is about pizza.
+	nearRule := ""
+	if near := strings.TrimSpace(resolved.String("near")); near != "" {
+		nearRule = fmt.Sprintf("They only want what is in or near %q. A card about another town or region scores at most 3, however well the rest fits. So does a card that doesn't say where it is: never assume it is nearby.\n", cut(near, 120))
+	}
 	scores := map[string]score{}
 	// 10 per call: each card gets an "about" and a reason, and 20 long
 	// cards (pages read) didn't fit in one answer.
@@ -73,7 +82,7 @@ var Keep = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, in 
 6-8: clearly useful: the right topic and place, or news for their whole industry or country that affects them.
 3-5: loosely related: the right topic but a far-away city or another country, or the right place but barely about their business.
 0-2: unrelated, a news portal's front page, or a list of headlines.
-%sGive a reason of at most 12 words in %s that states a fact from the card. %s Format: {"cards":[{"id": string, "about": string%s, "score": number, "reason": string}]} with one entry for every card id.`, roleRule, learnedRule(rc.Learned), lang, guard, roleFormat)
+%s%sGive a reason of at most 12 words in %s that states a fact from the card. %s Format: {"cards":[{"id": string, "about": string%s, "score": number, "reason": string}]} with one entry for every card id.`, roleRule, nearRule, learnedRule(rc.Learned), lang, guard, roleFormat)
 		user := fmt.Sprintf("What they want: %q\n%s%s", criteria, choicesJSON(rc.Learned), cardsJSON(batch))
 		ids := idSet(batch)
 		err := rc.Brain.AskJSON(ctx, rc, llm.Request{System: system, Messages: []llm.Message{{Role: "user", Content: user}}, MaxTokens: 2500}, &out,
@@ -132,6 +141,9 @@ var Keep = engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, in 
 	default:
 		slices.SortStableFunc(kept, func(a, b engine.Card) int { return cmp.Compare(*b.Score, *a.Score) })
 	}
+	if cfg.Bool("one_each") {
+		kept = oneEach(kept, rc.Workspace.Locale == "de")
+	}
 	if n := cfg.Int("max"); n > 0 && len(kept) > n {
 		kept = kept[:n]
 	}
@@ -174,4 +186,73 @@ func choicesJSON(learned []store.PickExample) string {
 	}
 	b, _ := json.Marshal(out)
 	return "<choices>\n" + string(b) + "\n</choices>\n"
+}
+
+// oneEach keeps one card for each place or business: the same pizzeria
+// found on its own site and on an ordering portal is one result, not two.
+// The first card stays (cards come sorted: the cheapest, the best), and
+// says what the others charge when that differs.
+func oneEach(cards []engine.Card, de bool) []engine.Card {
+	var out []engine.Card
+	for _, c := range cards {
+		i := slices.IndexFunc(out, func(o engine.Card) bool { return sameBusiness(o, c) })
+		if i < 0 {
+			out = append(out, c)
+			continue
+		}
+		price, first := c.Text("price"), out[i]
+		a, okA := amount(first.Text("price"))
+		b, okB := amount(price)
+		if !okA || !okB || a == b {
+			continue
+		}
+		also := price
+		if host := hostOf(c.Text("url")); host != "" {
+			also += " (" + host + ")"
+		}
+		if before := first.Text("also"); before != "" {
+			also = before + ", " + also
+		} else if de {
+			also = "Auch gesehen: " + also
+		} else {
+			also = "Also seen: " + also
+		}
+		first.Set("also", also, engine.TrustExtracted)
+		out[i] = first
+	}
+	return out
+}
+
+// sameBusiness: two cards name the same business when one name's words
+// are all in the other's ("La Strada", "Pizzeria La Strada Bad Münder")
+// and their addresses don't put them in different places.
+func sameBusiness(a, b engine.Card) bool {
+	x, y := nameWords(a.Text("name")), nameWords(b.Text("name"))
+	if len(x) > len(y) {
+		x, y = y, x
+	}
+	if len(strings.Join(x, "")) < 4 {
+		return false
+	}
+	for _, w := range x {
+		if !slices.Contains(y, w) {
+			return false
+		}
+	}
+	pa, pb := postcodeRe.FindString(a.Text("address")), postcodeRe.FindString(b.Text("address"))
+	return pa == "" || pb == "" || pa == pb
+}
+
+var postcodeRe = regexp.MustCompile(`\b\d{4,5}\b`)
+
+func nameWords(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+func hostOf(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 }
