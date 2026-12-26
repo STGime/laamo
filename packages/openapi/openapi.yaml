@@ -670,10 +670,39 @@ paths:
                 format: binary
         '404':
           $ref: '#/components/responses/NotFound'
+  /home-photo:
+    get:
+      operationId: getHomePhoto
+      summary: A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only
+      tags: [lists]
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The photo field of a home on a card
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The photo
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /map:
     get:
       operationId: getMap
-      summary: A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+      summary: A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
       tags: [lists]
       parameters:
         - name: lat
@@ -691,6 +720,12 @@ paths:
         - name: address
           in: query
           description: A postal address, when the card has no coordinates
+          schema:
+            type: string
+            maxLength: 200
+        - name: pins
+          in: query
+          description: 'Several places on one map: "lat,lon" with ";" between them, at most 6'
           schema:
             type: string
             maxLength: 200

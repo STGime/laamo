@@ -225,3 +225,20 @@ func TestDescribeAnswer(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallHomesTogether(t *testing.T) {
+	tpl, ok := shelf.Find("homes-together")
+	if !ok {
+		t.Fatal("not on the Shelf")
+	}
+	for _, lang := range []string{"en", "de"} {
+		st, _, err := shelf.Install(catalog.Default(), tpl, store.Workspace{ID: "w", Locale: lang},
+			map[string]string{"who": "2, 4 (6, 9), 5", "dates": "10.7.2027 – 17.7.2027"}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := st.Bricks[1].Config; c["who"] != "2, 4 (6, 9), 5" || c["dates"] != "10.7.2027 – 17.7.2027" || c["where"] != "{answer}" {
+			t.Errorf("%s: %+v", lang, c)
+		}
+	}
+}

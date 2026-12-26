@@ -26,6 +26,9 @@ type Deps struct {
 	Pages look.PageReader
 	// Find businesses (osm.Client in production).
 	Businesses look.BusinessFinder
+	// Find homes together (holidu.Client in production). Places are looked
+	// up with Businesses.
+	Homes look.HomeFinder
 	// Post to social (with Store and Keys): nil without a partner key.
 	Posta *posta.Service
 	// Where Posta reports how posts did (see do.Social.HookURL).
@@ -65,6 +68,9 @@ func All(d Deps) map[string]engine.Brick {
 			fb.Lists = ls
 		}
 		m["look.find_businesses"] = fb
+	}
+	if d.Homes != nil && d.Businesses != nil {
+		m["look.find_homes"] = look.FindHomes{Homes: d.Homes, Places: d.Businesses}
 	}
 	if d.Pages != nil {
 		m["look.read_page"] = look.ReadPage{Reader: d.Pages}

@@ -35,6 +35,13 @@ export const de: Record<Key, string> = {
 	'osm.creditRows': 'Betriebe aus OpenStreetMap: © OpenStreetMap-Mitwirkende (ODbL).',
 	'osm.poweredBy': 'Powered by Geoapify',
 	'osm.mapAlt': 'Karte: wo es ist',
+	'homes.total': 'Alle Häuser zusammen',
+	'homes.guests': 'für {n} Personen',
+	'homes.bedroom': '1 Schlafzimmer',
+	'homes.bedrooms': '{n} Schlafzimmer',
+	'homes.open': 'Haus öffnen',
+	'homes.note':
+		'Preise von Holidu, als der Helfer lief. Jedes Haus wird einzeln gebucht: Schau nach, ob alle noch frei sind, bevor du das erste buchst.',
 	'osm.metersAway': '{n} m entfernt',
 	'osm.kmAway': '{n} km entfernt',
 	'osm.metersFrom': '{n} m von {place} entfernt',

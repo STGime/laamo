@@ -172,6 +172,44 @@ func (g *Geoapify) StaticMap(ctx context.Context, lat, lon float64) ([]byte, err
 	return body, nil
 }
 
+// PinMap is a small map like StaticMap that shows several places.
+func (g *Geoapify) PinMap(ctx context.Context, pins [][2]float64) ([]byte, error) {
+	if g.APIKey == "" {
+		return nil, ErrNotConfigured
+	}
+	if len(pins) == 0 {
+		return nil, errors.New("osm: no pins")
+	}
+	g.init()
+	south, west, north, east := 90.0, 180.0, -90.0, -180.0
+	markers := make([]string, len(pins))
+	for i, p := range pins {
+		south, north = min(south, p[0]), max(north, p[0])
+		west, east = min(west, p[1]), max(east, p[1])
+		markers[i] = fmt.Sprintf("lonlat:%.5f,%.5f;color:#ff3b5c;size:medium", p[1], p[0])
+	}
+	// Room around the pins, and never closer than about 300 m.
+	padLat, padLon := max((north-south)*0.3, 0.0015), max((east-west)*0.2, 0.003)
+	marker := strings.Join(markers, "|")
+	key := "map|" + marker
+	g.mu.Lock()
+	if e, ok := g.cache[key]; ok && g.now().Before(e.expires) {
+		g.mu.Unlock()
+		return e.val.([]byte), nil
+	}
+	g.mu.Unlock()
+	body, err := g.raw(ctx, cmp.Or(g.MapsURL, "https://maps.geoapify.com"), "/v1/staticmap", url.Values{
+		"style": {"osm-bright-grey"}, "width": {"560"}, "height": {"200"}, "scaleFactor": {"2"},
+		"area":   {fmt.Sprintf("rect:%.5f,%.5f,%.5f,%.5f", west-padLon, south-padLat, east+padLon, north+padLat)},
+		"marker": {marker},
+	})
+	if err != nil {
+		return nil, err
+	}
+	g.remember(key, body, 7*24*time.Hour)
+	return body, nil
+}
+
 func (g *Geoapify) Geocode(ctx context.Context, q, lang string) (Place, error) {
 	var res struct {
 		Results []struct {

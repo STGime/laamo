@@ -1,0 +1,85 @@
+{
+  "$schema": "../template.schema.json",
+  "schema": 1,
+  "slug": "homes-together",
+  "name": {
+    "en": "Holiday Homes Together",
+    "de": "Ferienhäuser nebeneinander"
+  },
+  "promise": {
+    "en": "Going away with other families? Name the places. It finds a holiday home for each family, close together and free on the same dates, with prices and links to book.",
+    "de": "Ihr fahrt mit mehreren Familien weg? Nenn die Orte. Er findet für jede Familie ein Ferienhaus, nah beieinander und an denselben Tagen frei, mit Preisen und Links zum Buchen."
+  },
+  "category": "plan_events",
+  "avatar": "🏡",
+  "sort_order": 95,
+  "setup_questions": [
+    {
+      "key": "who",
+      "type": "text",
+      "question": {
+        "en": "How many people is each family? Put children’s ages in brackets, so the prices are right.",
+        "de": "Wie viele Personen hat jede Familie? Schreib das Alter der Kinder in Klammern, damit die Preise stimmen."
+      },
+      "placeholder": {
+        "en": "2, 4 (6, 9), 5 (3, 11, 14)",
+        "de": "2, 4 (6, 9), 5 (3, 11, 14)"
+      },
+      "fills": [
+        {
+          "brick": "b2",
+          "setting": "who"
+        }
+      ]
+    },
+    {
+      "key": "dates",
+      "type": "text",
+      "question": {
+        "en": "When? The first and the last day.",
+        "de": "Wann? Der erste und der letzte Tag."
+      },
+      "placeholder": {
+        "en": "10.7.2027 – 17.7.2027",
+        "de": "10.7.2027 – 17.7.2027"
+      },
+      "fills": [
+        {
+          "brick": "b2",
+          "setting": "dates"
+        }
+      ]
+    }
+  ],
+  "stack": {
+    "schema": 1,
+    "bricks": [
+      {
+        "id": "b1",
+        "type": "when.tap",
+        "config": {
+          "question": {
+            "en": "Which places? Put “;” between them, for example: Blåvand; Löderup, Sweden; Fehmarn",
+            "de": "Welche Orte? Mit „;“ trennen, zum Beispiel: Blåvand; Löderup, Schweden; Fehmarn"
+          }
+        }
+      },
+      {
+        "id": "b2",
+        "type": "look.find_homes",
+        "config": {
+          "where": "{answer}",
+          "flex_days": 2,
+          "apart_km": 1,
+          "max": 5
+        }
+      }
+    ],
+    "limits": {
+      "max_cards": 10,
+      "max_external_emails": 0,
+      "max_credits": 20
+    }
+  },
+  "required": {}
+}

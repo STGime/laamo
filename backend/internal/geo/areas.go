@@ -131,3 +131,7 @@ func expand(s string) []string {
 	}
 	return []string{strings.TrimSpace(s)}
 }
+
+// IsCountry reports whether s is a European country's name (English or
+// German) or a group of them ("Denmark", "Schweden", "DACH").
+func IsCountry(s string) bool { return known(s) }

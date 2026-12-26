@@ -291,7 +291,7 @@ func (c *Client) Find(ctx context.Context, q Query) ([]Business, error) {
 			OpeningHours: t["opening_hours"],
 			Lat:          lat,
 			Lon:          lon,
-			DistanceM:    distance(q.Lat, q.Lon, lat, lon),
+			DistanceM:    DistanceM(q.Lat, q.Lon, lat, lon),
 		}
 		// The same shop as a node and a building: keep one.
 		key := strings.ToLower(b.Name + "|" + b.Address)
@@ -382,8 +382,8 @@ func email(s string) string {
 	return strings.ToLower(s)
 }
 
-// distance in meters (haversine).
-func distance(lat1, lon1, lat2, lon2 float64) float64 {
+// DistanceM is the distance between two points in meters (haversine).
+func DistanceM(lat1, lon1, lat2, lon2 float64) float64 {
 	const r = 6371000
 	rad := math.Pi / 180
 	dLat, dLon := (lat2-lat1)*rad, (lon2-lon1)*rad

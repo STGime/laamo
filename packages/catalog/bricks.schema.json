@@ -519,7 +519,7 @@
         "card_kind": {
           "enum": [
             "web_result",
-            "business",
+            "business", "homes",
             "page",
             "email",
             "row",

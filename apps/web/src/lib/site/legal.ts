@@ -58,7 +58,7 @@ const en: Record<LegalSlug, LegalDoc> = {
 		title: 'Privacy policy',
 		description:
 			'What Laamo collects, why, how long we keep it, which services we use and your rights.',
-		updated: 'Last updated: 25 November 2026',
+		updated: 'Last updated: 26 December 2026',
 		sections: [
 			{
 				h: '1. Who is responsible',
@@ -119,7 +119,8 @@ const en: Record<LegalSlug, LegalDoc> = {
 							'fal.ai and OpenRouter (USA), running a model by Mistral AI (France): the AI behind Think bricks and pictures. They receive the text a brick works on.',
 							'Brave Search (USA): receives the search terms of Search the web.',
 							'OpenStreetMap Foundation (United Kingdom): receives place names and the kind of business when a helper finds businesses.',
-							'Geoapify (Germany): draws small maps on business cards from their coordinates.',
+							'Geoapify (Germany): draws small maps on business and holiday home cards from their coordinates.',
+							'Holidu (Germany): receives the place, the dates, the number of adults and the ages of children when a helper looks for holiday homes. Photos of the homes come through our servers. It does not learn who you are.',
 							'Posta (getposta.app), a service of our own company Eurobase OÜ (Estonia): posts to social media for you, once you switch on social posting. It receives your email address, the posts your helpers make, and access to the social accounts you connect. The social networks you post to then receive those posts.',
 							'The push services of browser makers (Google, Apple, Mozilla, Microsoft; USA): deliver notifications to your device, once you turn them on. The text is encrypted, so they cannot read it; they see that Laamo sent your device something, and when.',
 							'Chat services you connect: receive the messages your helpers post there.',
@@ -278,7 +279,7 @@ const de: Record<LegalSlug, LegalDoc> = {
 		title: 'Datenschutzerklärung',
 		description:
 			'Was Laamo erhebt, wozu, wie lange wir es speichern, welche Dienste wir nutzen und welche Rechte du hast.',
-		updated: 'Stand: 25. November 2026',
+		updated: 'Stand: 26. Dezember 2026',
 		sections: [
 			{
 				h: '1. Wer verantwortlich ist',
@@ -339,7 +340,8 @@ const de: Record<LegalSlug, LegalDoc> = {
 							'fal.ai und OpenRouter (USA) mit einem Modell von Mistral AI (Frankreich): die KI hinter Denken-Bausteinen und Bildern. Sie erhalten den Text, mit dem ein Baustein arbeitet.',
 							'Brave Search (USA): erhält die Suchbegriffe von „Im Web suchen“.',
 							'OpenStreetMap Foundation (Vereinigtes Königreich): erhält Ortsnamen und die Art des Betriebs, wenn ein Helfer Betriebe sucht.',
-							'Geoapify (Deutschland): zeichnet aus deren Koordinaten kleine Karten auf Betriebs-Karten.',
+							'Geoapify (Deutschland): zeichnet aus deren Koordinaten kleine Karten auf Karten von Betrieben und Ferienhäusern.',
+							'Holidu (Deutschland): erhält den Ort, die Reisedaten, die Zahl der Erwachsenen und das Alter der Kinder, wenn ein Helfer Ferienhäuser sucht. Fotos der Häuser laufen über unsere Server. Es erfährt nicht, wer du bist.',
 							'Posta (getposta.app), ein Dienst unseres eigenen Unternehmens Eurobase OÜ (Estland): postet für dich auf Social Media, sobald du Social-Media-Posten einschaltest. Es erhält deine E-Mail-Adresse, die Posts deiner Helfer und Zugriff auf die Social-Media-Konten, die du verbindest. Die sozialen Netzwerke, auf denen du postest, erhalten dann diese Posts.',
 							'Die Push-Dienste der Browser-Hersteller (Google, Apple, Mozilla, Microsoft; USA): stellen Mitteilungen auf dein Gerät zu, sobald du sie einschaltest. Der Text ist verschlüsselt, sie können ihn also nicht lesen; sie sehen, dass Laamo deinem Gerät etwas geschickt hat, und wann.',
 							'Chat-Dienste, die du verbindest: erhalten die Nachrichten, die deine Helfer dort posten.',

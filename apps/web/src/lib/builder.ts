@@ -19,6 +19,7 @@ export const ready = new Set([
 	'look.search',
 	'look.read_page',
 	'look.find_businesses',
+	'look.find_homes',
 	'look.my_stuff',
 	'look.read_photo',
 	'think.summarize',
