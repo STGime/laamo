@@ -1562,7 +1562,8 @@
           "help": {
             "en": "How many people each family is. Children’s ages in brackets make the prices right: 2, 4 (6, 9), 5 (3, 11, 14)",
             "de": "Wie viele Personen jede Familie hat. Mit dem Alter der Kinder in Klammern stimmen die Preise: 2, 4 (6, 9), 5 (3, 11, 14)"
-          }
+          },
+          "input": "families"
         },
         {
           "key": "dates",
@@ -1577,7 +1578,8 @@
           "placeholder": {
             "en": "10.7.2027 – 17.7.2027",
             "de": "10.7.2027 – 17.7.2027"
-          }
+          },
+          "input": "stay"
         },
         {
           "key": "flex_days",

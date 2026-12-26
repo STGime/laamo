@@ -624,9 +624,11 @@ func (e RunSummaryStatus) Valid() bool {
 // Defines values for SetupQuestionKind.
 const (
 	SetupQuestionKindChannels SetupQuestionKind = "channels"
+	SetupQuestionKindFamilies SetupQuestionKind = "families"
 	SetupQuestionKindList     SetupQuestionKind = "list"
 	SetupQuestionKindPlace    SetupQuestionKind = "place"
 	SetupQuestionKindSelect   SetupQuestionKind = "select"
+	SetupQuestionKindStay     SetupQuestionKind = "stay"
 	SetupQuestionKindText     SetupQuestionKind = "text"
 	SetupQuestionKindTime     SetupQuestionKind = "time"
 )
@@ -636,11 +638,15 @@ func (e SetupQuestionKind) Valid() bool {
 	switch e {
 	case SetupQuestionKindChannels:
 		return true
+	case SetupQuestionKindFamilies:
+		return true
 	case SetupQuestionKindList:
 		return true
 	case SetupQuestionKindPlace:
 		return true
 	case SetupQuestionKindSelect:
+		return true
+	case SetupQuestionKindStay:
 		return true
 	case SetupQuestionKindText:
 		return true
@@ -1429,7 +1435,7 @@ type SetupQuestion struct {
 	Help *string `json:"help,omitempty"`
 	Key  string  `json:"key"`
 
-	// Kind channels: the social accounts to post to; answer with their ids, comma separated
+	// Kind channels: the social accounts to post to; answer with their ids, comma separated. families: people per family with the children's ages in brackets, "2, 4 (6, 9)". stay: the first and the last day, "10.7.2027 – 17.7.2027".
 	Kind        SetupQuestionKind `json:"kind"`
 	Placeholder *string           `json:"placeholder,omitempty"`
 
@@ -1438,7 +1444,7 @@ type SetupQuestion struct {
 	Text    string `json:"text"`
 }
 
-// SetupQuestionKind channels: the social accounts to post to; answer with their ids, comma separated
+// SetupQuestionKind channels: the social accounts to post to; answer with their ids, comma separated. families: people per family with the children's ages in brackets, "2, 4 (6, 9)". stay: the first and the last day, "10.7.2027 – 17.7.2027".
 type SetupQuestionKind string
 
 // SharedList defines model for SharedList.
