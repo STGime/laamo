@@ -16,14 +16,10 @@
   "setup_questions": [
     {
       "key": "who",
-      "type": "text",
+      "type": "families",
       "question": {
-        "en": "How many people is each family? Put children’s ages in brackets, so the prices are right.",
-        "de": "Wie viele Personen hat jede Familie? Schreib das Alter der Kinder in Klammern, damit die Preise stimmen."
-      },
-      "placeholder": {
-        "en": "2, 4 (6, 9), 5 (3, 11, 14)",
-        "de": "2, 4 (6, 9), 5 (3, 11, 14)"
+        "en": "Who comes along? Each family gets a home of its own.",
+        "de": "Wer kommt mit? Jede Familie bekommt ein eigenes Haus."
       },
       "fills": [
         {
@@ -34,14 +30,10 @@
     },
     {
       "key": "dates",
-      "type": "text",
+      "type": "stay",
       "question": {
         "en": "When? The first and the last day.",
         "de": "Wann? Der erste und der letzte Tag."
-      },
-      "placeholder": {
-        "en": "10.7.2027 – 17.7.2027",
-        "de": "10.7.2027 – 17.7.2027"
       },
       "fills": [
         {

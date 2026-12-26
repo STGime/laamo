@@ -23,6 +23,9 @@
 	import BottomSheet from './BottomSheet.svelte';
 	import HelperAddress from './HelperAddress.svelte';
 	import TimePicker from './TimePicker.svelte';
+	import FamiliesInput from './FamiliesInput.svelte';
+	import StayInput from './StayInput.svelte';
+	import { parseFamilies, parseStay } from '#lib/trip.ts';
 	import { i18n, t, type Key } from '#lib/i18n/index.svelte.ts';
 	import { api, session } from '#lib/session.svelte.ts';
 	import { detailKey, fieldPills } from '#lib/builder.ts';
@@ -172,6 +175,15 @@
 		other = '';
 	}
 	const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+	// A setting with a picker (who comes along, the days of a stay) shows it
+	// while the text is what the picker writes, or empty. Text from a pill
+	// ({answer}) or typed freely keeps the text field.
+	let typed = $state<string[]>([]);
+	function readable(s: Setting): boolean {
+		const v = str(cfg[s.key]).trim();
+		return !v || (s.input === 'families' ? parseFamilies(v) : parseStay(v)) !== null;
+	}
+	const picks = (s: Setting) => !typed.includes(s.key) && readable(s);
 	const placesFor = (s: Setting) =>
 		places.filter((p) => p.verified_at && (s.place_types ?? []).includes(p.type as never));
 </script>
@@ -348,6 +360,15 @@
 							.filter(Boolean)
 					)}
 			/>
+		{:else if s.input && picks(s)}
+			{#if s.input === 'families'}
+				<FamiliesInput {id} value={str(cfg[s.key])} onchange={(v) => set(s.key, v)} />
+			{:else}
+				<StayInput {id} value={str(cfg[s.key])} onchange={(v) => set(s.key, v)} />
+			{/if}
+			<button type="button" class="switch" onclick={() => (typed = [...typed, s.key])}
+				>{t('trip.type')}</button
+			>
 		{:else if s.type === 'longtext'}
 			<textarea
 				{id}
@@ -365,6 +386,13 @@
 				value={str(cfg[s.key])}
 				oninput={(e) => set(s.key, e.currentTarget.value)}
 			/>
+			{#if s.input && typed.includes(s.key) && readable(s)}
+				<button
+					type="button"
+					class="switch"
+					onclick={() => (typed = typed.filter((k) => k !== s.key))}>{t('trip.pick')}</button
+				>
+			{/if}
 		{/if}
 		{#if s.pills && /\{my [a-z_]+\}/.test(str(cfg[s.key])) && preview(str(cfg[s.key])) !== str(cfg[s.key])}
 			<p class="filled">→ {preview(str(cfg[s.key]))}</p>
@@ -455,6 +483,19 @@
 </BottomSheet>
 
 <style>
+	.switch {
+		align-self: flex-start;
+		min-height: var(--tap-min);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		text-decoration: underline;
+		cursor: pointer;
+	}
 	.does,
 	.preview,
 	.help {

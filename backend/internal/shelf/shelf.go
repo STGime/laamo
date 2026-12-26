@@ -34,7 +34,7 @@ type Brick struct {
 // Question is a setup question the user still has to answer.
 type Question struct {
 	Key         string // the profile fact for About me questions
-	Kind        string // profile, text, select, place, list, time
+	Kind        string // profile, text, select, place, list, time, channels, families, stay
 	Profile     bool
 	Text        string
 	Placeholder string
