@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -33,9 +32,13 @@ type Geoapify struct {
 
 	once  sync.Once
 	limit *search.Limiter
-	mu    sync.Mutex
-	cache map[string]cached
-	now   func() time.Time
+	// tileLimit: map tiles come a dozen at a time and Geoapify serves them
+	// so (20 at once, measured); the 5/s is for its search APIs.
+	tileLimit *search.Limiter
+	mu        sync.Mutex
+	cache     map[string]cached
+	tiles     map[string]cached
+	now       func() time.Time
 }
 
 // Broad: the categories to look through when the kind has no category of
@@ -48,7 +51,9 @@ var ErrNotConfigured = errors.New("osm: no Geoapify API key")
 func (g *Geoapify) init() {
 	g.once.Do(func() {
 		g.limit = search.NewLimiter(4) // under the free plan's 5/s
+		g.tileLimit = search.NewLimiter(25)
 		g.cache = map[string]cached{}
+		g.tiles = map[string]cached{}
 		if g.now == nil {
 			g.now = time.Now
 		}
@@ -106,7 +111,11 @@ const maxMaps = 200
 
 // raw makes one request (rate limited) and returns the body.
 func (g *Geoapify) raw(ctx context.Context, base, path string, q url.Values) ([]byte, error) {
-	if err := g.limit.Wait(ctx); err != nil {
+	return g.fetch(ctx, g.limit, base, path, q)
+}
+
+func (g *Geoapify) fetch(ctx context.Context, limit *search.Limiter, base, path string, q url.Values) ([]byte, error) {
+	if err := limit.Wait(ctx); err != nil {
 		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path+"?"+q.Encode(), nil)
@@ -212,82 +221,42 @@ func (g *Geoapify) PinMap(ctx context.Context, pins [][2]float64) ([]byte, error
 	return body, nil
 }
 
-// MapView is what a map to look around on shows: its middle and how close
-// it is. Zoom is the map service's: the world is 512·2^Zoom points wide.
-type MapView struct {
-	Lat, Lon, Zoom float64
-}
-
+// Tile zooms the map to look around on goes through; MaxTiles: how many
+// tiles are kept here (about 50 kB each).
 const (
-	// The big map is 560×420 points; a pin is drawn above its place.
-	viewWidth, viewHeight = 560, 420
-	MinZoom, MaxZoom      = 3, 19
-	// fitZoom: a first look is never closer than this (about 400 m across).
-	fitZoom = 16
+	MinTileZoom, MaxTileZoom = 3, 18
+	maxTiles                 = 400
 )
 
-// mercY is where a latitude is between the top (0) and the bottom (1) of
-// the map of the world.
-func mercY(lat float64) float64 {
-	r := lat * math.Pi / 180
-	return (1 - math.Log(math.Tan(r)+1/math.Cos(r))/math.Pi) / 2
-}
-
-// FitView is the view that shows all pins with room around them.
-func FitView(pins [][2]float64) MapView {
-	south, west, north, east := 90.0, 180.0, -90.0, -180.0
-	for _, p := range pins {
-		south, north = min(south, p[0]), max(north, p[0])
-		west, east = min(west, p[1]), max(east, p[1])
-	}
-	zoom := float64(fitZoom)
-	if span := (east - west) / 360; span > 0 {
-		zoom = min(zoom, math.Log2(0.6*viewWidth/(512*span)))
-	}
-	if span := mercY(south) - mercY(north); span > 0 {
-		zoom = min(zoom, math.Log2(0.5*viewHeight/(512*span)))
-	}
-	// Half steps: the same pins give the same picture, and + and − land on
-	// views others looked at too.
-	zoom = max(MinZoom, math.Floor(zoom*2)/2)
-	return MapView{Lat: (south + north) / 2, Lon: (west + east) / 2, Zoom: zoom}
-}
-
-// ViewMap is a bigger map (JPEG, 560×420) of the pins, to look around on:
-// its middle and zoom are the caller's. Kept like the small maps.
-func (g *Geoapify) ViewMap(ctx context.Context, pins [][2]float64, v MapView) ([]byte, error) {
+// Tile is one square of the map (PNG, 512×512 pixels for 256 points, so
+// it is sharp on phones) for the map to look around on: zoom z, column x
+// and row y as every web map counts them. Tiles are kept a week. They have
+// a rate limit of their own: one look at a map is a dozen tiles at once.
+func (g *Geoapify) Tile(ctx context.Context, z, x, y int) ([]byte, error) {
 	if g.APIKey == "" {
 		return nil, ErrNotConfigured
 	}
-	if len(pins) == 0 {
-		return nil, errors.New("osm: no pins")
-	}
-	if !(math.Abs(v.Lat) <= 85 && math.Abs(v.Lon) <= 180 && v.Zoom >= MinZoom && v.Zoom <= MaxZoom) {
-		return nil, fmt.Errorf("osm: bad view %v", v)
+	if z < MinTileZoom || z > MaxTileZoom || x < 0 || y < 0 || x >= 1<<z || y >= 1<<z {
+		return nil, fmt.Errorf("osm: no tile %d/%d/%d", z, x, y)
 	}
 	g.init()
-	markers := make([]string, len(pins))
-	for i, p := range pins {
-		markers[i] = fmt.Sprintf("lonlat:%.5f,%.5f;color:#ff3b5c;size:medium", p[1], p[0])
-	}
-	marker := strings.Join(markers, "|")
-	at := fmt.Sprintf("%.5f,%.5f", v.Lon, v.Lat)
-	zoom := strconv.FormatFloat(v.Zoom, 'f', 1, 64)
-	key := "view|" + at + "|" + zoom + "|" + marker
+	key := fmt.Sprintf("%d/%d/%d", z, x, y)
 	g.mu.Lock()
-	if e, ok := g.cache[key]; ok && g.now().Before(e.expires) {
+	if e, ok := g.tiles[key]; ok && g.now().Before(e.expires) {
 		g.mu.Unlock()
 		return e.val.([]byte), nil
 	}
 	g.mu.Unlock()
-	body, err := g.raw(ctx, cmp.Or(g.MapsURL, "https://maps.geoapify.com"), "/v1/staticmap", url.Values{
-		"style": {"osm-bright-grey"}, "width": {strconv.Itoa(viewWidth)}, "height": {strconv.Itoa(viewHeight)}, "scaleFactor": {"2"},
-		"center": {"lonlat:" + at}, "zoom": {zoom}, "marker": {marker},
-	})
+	body, err := g.fetch(ctx, g.tileLimit, cmp.Or(g.MapsURL, "https://maps.geoapify.com"), "/v1/tile/osm-bright-grey/"+key+"@2x.png", url.Values{})
 	if err != nil {
 		return nil, err
 	}
-	g.remember(key, body, 7*24*time.Hour)
+	g.mu.Lock()
+	if len(g.tiles) >= maxTiles {
+		g.tiles = map[string]cached{}
+	}
+	g.tiles[key] = cached{body, g.now().Add(7 * 24 * time.Hour)}
+	g.mu.Unlock()
 	return body, nil
 }
 

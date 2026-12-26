@@ -3,7 +3,6 @@ package osm
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -46,14 +45,16 @@ func TestGeoapify(t *testing.T) {
 			return
 		}
 		calls = append(calls, r.URL.Path+" "+q.Get("categories")+" "+q.Get("name")+" "+q.Get("filter"))
+		if strings.HasPrefix(r.URL.Path, "/v1/tile/") {
+			_, _ = w.Write([]byte("PNG"))
+			return
+		}
 		switch r.URL.Path {
 		case "/v1/geocode/search":
 			_, _ = w.Write([]byte(`{"results":[{"formatted":"Leipzig, SN, Deutschland","lat":51.34,"lon":12.37}]}`))
 		case "/v1/staticmap":
 			if m := q.Get("marker"); m != "" && q.Get("area") != "" {
 				calls[len(calls)-1] += q.Get("area") + " " + m
-			} else if q.Get("height") == "420" {
-				calls[len(calls)-1] = r.URL.RawQuery
 			} else if !strings.Contains(m, "lonlat:12.37000,51.34000") {
 				w.WriteHeader(http.StatusBadRequest)
 				return
@@ -112,28 +113,21 @@ func TestGeoapify(t *testing.T) {
 	if c := calls[len(calls)-1]; !strings.Contains(c, "rect:8.09600,55.49700,8.12400,55.51300") || strings.Count(c, "lonlat:") != 2 {
 		t.Fatalf("pins query %q", c)
 	}
-	// The big map to look around on: the pins, from where the caller says.
+	// A tile of the map to look around on: fetched once, then kept.
 	before := len(calls)
 	for range 2 {
-		if img, err := g.ViewMap(ctx, [][2]float64{{55.5, 8.1}, {55.51, 8.12}}, MapView{Lat: 55.6, Lon: 8.2, Zoom: 12.5}); err != nil || string(img) != "JPEG" {
-			t.Fatalf("view %q %v", img, err)
+		if img, err := g.Tile(ctx, 14, 8564, 5123); err != nil || string(img) != "PNG" {
+			t.Fatalf("tile %q %v", img, err)
 		}
 	}
-	if c := calls[len(calls)-1]; len(calls) != before+1 || !strings.Contains(c, "center=lonlat%3A8.20000%2C55.60000") || !strings.Contains(c, "zoom=12.5") || !strings.Contains(c, "height=420") || strings.Count(c, "lonlat") != 3 {
-		t.Fatalf("view query %q (%d calls)", c, len(calls)-before)
+	if c := calls[len(calls)-1]; len(calls) != before+1 || !strings.HasPrefix(c, "/v1/tile/osm-bright-grey/14/8564/5123@2x.png") {
+		t.Fatalf("tile call %q (%d calls)", c, len(calls)-before)
 	}
-	calls = calls[:len(calls)-1] // the one big map call
-	if _, err := g.ViewMap(ctx, [][2]float64{{55.5, 8.1}}, MapView{Lat: 55.6, Lon: 8.2, Zoom: 25}); err == nil {
-		t.Fatal("zoom 25 accepted")
-	}
-	// Fitted: one pin close up; pins apart far enough out to show them all.
-	if v := FitView([][2]float64{{55.5, 8.1}}); v != (MapView{55.5, 8.1, 16}) {
-		t.Fatalf("one pin: %v", v)
-	}
-	v := FitView([][2]float64{{55.737, 8.178}, {55.816, 8.194}}) // Henne Strand, Nymindegab: 9 km
-	wide := 512 * math.Pow(2, v.Zoom)
-	if h := (mercY(55.737) - mercY(55.816)) * wide; v.Zoom < 9 || h > 0.5*420 || h < 0.5*420/2.9 {
-		t.Fatalf("two pins: %v, %.0f points apart", v, h)
+	calls = calls[:len(calls)-1] // the one tile call
+	for _, bad := range [][3]int{{2, 0, 0}, {19, 0, 0}, {14, 1 << 14, 0}, {14, 0, -1}} {
+		if _, err := g.Tile(ctx, bad[0], bad[1], bad[2]); err == nil {
+			t.Fatalf("tile %v accepted", bad)
+		}
 	}
 	calls = calls[:len(calls)-1]
 
