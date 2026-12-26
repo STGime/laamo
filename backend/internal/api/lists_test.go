@@ -253,8 +253,15 @@ func (f *fakeMaps) StaticMap(_ context.Context, lat, lon float64) ([]byte, error
 	return []byte("JPEG"), nil
 }
 
-func (f *fakeMaps) PinMap(_ context.Context, pins [][2]float64) ([]byte, error) {
+func (f *fakeMaps) PinMap(_ context.Context, pins [][2]float64, labels []string) ([]byte, error) {
+	if len(labels) > 0 {
+		return fmt.Appendf(nil, "PINS %v %v", pins, labels), nil
+	}
 	return fmt.Appendf(nil, "PINS %v", pins), nil
+}
+
+func (f *fakeMaps) Tile(_ context.Context, z, x, y int) ([]byte, error) {
+	return fmt.Appendf(nil, "TILE %d/%d/%d", z, x, y), nil
 }
 
 func (f *fakeMaps) Geocode(_ context.Context, q, _ string) (osm.Place, error) {
@@ -281,6 +288,15 @@ func TestMap(t *testing.T) {
 	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2")})); r.StatusCode() != 200 || string(r.Body) != "PINS [[55.5 8.1] [55.6 8.2]]" {
 		t.Fatalf("pins: %d %q", r.StatusCode(), r.Body)
 	}
+	// Numbered pins: what is listed next to the map says which is which.
+	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2"), Labels: new("1,3")})); r.StatusCode() != 200 || string(r.Body) != "PINS [[55.5 8.1] [55.6 8.2]] [1 3]" {
+		t.Fatalf("labels: %d %q", r.StatusCode(), r.Body)
+	}
+	for _, bad := range []string{"1", "1,2,3", "1,abc", "1,;", "1,2|x"} {
+		if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2"), Labels: &bad})); r.StatusCode() != 400 {
+			t.Fatalf("labels %q: %d", bad, r.StatusCode())
+		}
+	}
 	for _, bad := range []string{"x", "1,2;", "NaN,1", "99,1", "1,1;1,1;1,1;1,1;1,1;1,1;1,1"} {
 		if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: &bad})); r.StatusCode() != 400 {
 			t.Fatalf("pins %q: %d", bad, r.StatusCode())
@@ -295,6 +311,36 @@ func TestMap(t *testing.T) {
 	}
 	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{})); r.StatusCode() != 400 {
 		t.Fatalf("nothing given: %d", r.StatusCode())
+	}
+	// The map to look around on: tiles, kept by the browser, and where an
+	// address is for its pin.
+	tile := must(c.GetMapTileWithResponse(ctx, 14, 8564, 5123))
+	if tile.StatusCode() != 200 || string(tile.Body) != "TILE 14/8564/5123" || tile.HTTPResponse.Header.Get("Content-Type") != "image/png" ||
+		!strings.Contains(tile.HTTPResponse.Header.Get("Cache-Control"), "max-age=604800") {
+		t.Fatalf("tile: %d %q %v", tile.StatusCode(), tile.Body, tile.HTTPResponse.Header)
+	}
+	for _, bad := range [][3]int{{2, 0, 0}, {19, 0, 0}, {14, 1 << 14, 0}} {
+		if r := must(c.GetMapTileWithResponse(ctx, bad[0], bad[1], bad[2])); r.StatusCode() != 400 {
+			t.Fatalf("tile %v: %d", bad, r.StatusCode())
+		}
+	}
+	pin := must(c.GetMapPinWithResponse(ctx, &api.GetMapPinParams{Address: "Zschochersche Straße 35, 04229 Leipzig"}))
+	if pin.StatusCode() != 200 || pin.JSON200.Lat != 51.33 || pin.JSON200.Lon != 12.33 {
+		t.Fatalf("pin: %d %s", pin.StatusCode(), pin.Body)
+	}
+	if r := must(c.GetMapPinWithResponse(ctx, &api.GetMapPinParams{Address: "nowhere at all"})); r.StatusCode() != 404 {
+		t.Fatalf("pin, unknown address: %d", r.StatusCode())
+	}
+	for _, path := range []string{"/map/tile/14/8564/5123", "/map/pin?address=Leipzig"} {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+api.BaseURL+path, nil)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != 401 {
+			t.Fatalf("signed out, %s: %d", path, res.StatusCode)
+		}
 	}
 	// Signed out: no map (it costs credits).
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+api.BaseURL+"/map?lat=1&lon=2", nil)

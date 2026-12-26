@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -49,6 +50,13 @@ func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponse
 	byID := map[string]store.Workspace{}
 	for _, w := range workspaces {
 		byID[w.ID] = w
+		// Helpers email their owner (a calendar invite): keep the address
+		// they sign in with. Best effort: the app works without it.
+		if w.UserID == u.ID && u.Email != "" && w.OwnerEmail != u.Email {
+			if _, err := s.store.UpdateWorkspace(ctx, w.ID, store.WorkspacePatch{OwnerEmail: &u.Email}); err != nil {
+				slog.WarnContext(ctx, "keep owner email", "workspace", w.ID, "err", err)
+			}
+		}
 	}
 	out := GetMe200JSONResponse{User: User{Id: uuid(u.ID), Email: u.Email}, Workspaces: []WorkspaceSummary{}}
 	for _, m := range members {

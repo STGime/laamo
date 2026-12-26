@@ -2,6 +2,7 @@ package look
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -58,5 +59,30 @@ func TestParseStay(t *testing.T) {
 		if from, to, err := parseStay(in, today); err == nil {
 			t.Errorf("%q accepted: %s %s", in, from, to)
 		}
+	}
+}
+
+// The app's pickers write this text (apps/web/src/lib/trip.ts).
+func TestReadsWhatThePickersWrite(t *testing.T) {
+	got, err := parseParties("2, 4 (6, 9), 2 (0), 5 (3, 11, 14)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []party{{Adults: 2}, {Adults: 2, Ages: []int{6, 9}}, {Adults: 1, Ages: []int{0}}, {Adults: 2, Ages: []int{3, 11, 14}}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i].Adults != want[i].Adults || !slices.Equal(got[i].Ages, want[i].Ages) {
+			t.Errorf("family %d: got %+v, want %+v", i+1, got[i], want[i])
+		}
+	}
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	from, to, err := parseStay("28.12.2027 – 4.1.2028", today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if from.Format(isoDay) != "2027-12-28" || to.Format(isoDay) != "2028-01-04" {
+		t.Errorf("got %s to %s", from.Format(isoDay), to.Format(isoDay))
 	}
 }

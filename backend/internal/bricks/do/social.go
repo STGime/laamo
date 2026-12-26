@@ -43,6 +43,41 @@ const MaxCaption = 2200
 // MaxPosts: one brick makes at most this many posts in a run.
 const MaxPosts = 5
 
+// TextLimit is the most characters a post may have: that of the strictest
+// network this brick posts to (Bluesky takes 300). The bricks above ask, so
+// what they write and show fits. 0 when it can't be told right now; the
+// post itself is still checked before it goes out.
+func (s Social) TextLimit(ctx context.Context, rc *engine.RunContext, cfg engine.Config) (int, string) {
+	_, user, err := s.account(ctx, rc)
+	if err != nil || user == nil {
+		return 0, ""
+	}
+	channels, err := user.Channels(ctx)
+	if err != nil {
+		rc.Log.Warn("posta: channels not read; no length limit known", "err", err)
+		return 0, ""
+	}
+	var chosen []posta.Channel
+	for _, id := range cfg.Strings("channels") {
+		if i := slices.IndexFunc(channels, func(c posta.Channel) bool { return c.ID == id }); i >= 0 {
+			chosen = append(chosen, channels[i])
+		}
+	}
+	return tightest(chosen)
+}
+
+// tightest is the shortest caption limit among the accounts, and whose it
+// is. Never more than MaxCaption.
+func tightest(chosen []posta.Channel) (int, string) {
+	best, who := 0, ""
+	for _, c := range chosen {
+		if n := posta.CaptionMax(c.Platform); n > 0 && n < MaxCaption && (best == 0 || n < best) {
+			best, who = n, platform(c)
+		}
+	}
+	return best, who
+}
+
 // needPicture: networks that take no post without a picture or video.
 var needPicture = map[string]string{"instagram": "Instagram", "tiktok": "TikTok", "pinterest": "Pinterest", "youtube": "YouTube"}
 
@@ -136,6 +171,14 @@ func (s Social) Run(ctx context.Context, rc *engine.RunContext, in []engine.Card
 		}
 		if r := []rune(caption); len(r) > MaxCaption {
 			caption = string(r[:MaxCaption-1]) + "…"
+		}
+		// Too long for one of the networks: say so before anything is made.
+		// (Write it and the check card keep to the limit; this catches a
+		// text that came another way.)
+		if max, who := tightest(chosen); max > 0 && len([]rune(caption)) > max {
+			n := len([]rune(caption))
+			return nil, say(fmt.Sprintf("The post has %d characters, but %s takes at most %d, so nothing was posted. Shorten it, or take %s out of this brick's accounts.", n, who, max, who),
+				fmt.Sprintf("Der Post hat %d Zeichen, %s nimmt aber höchstens %d. Darum wurde nichts gepostet. Kürze ihn oder nimm %s aus den Konten dieses Bausteins.", n, who, max, who))
 		}
 		sent, err := s.post(ctx, rc, place, user, card, posta.NewPost{Caption: caption, Channels: ids, At: at, Draft: when == "draft"}, chosen, de, now)
 		if err != nil {

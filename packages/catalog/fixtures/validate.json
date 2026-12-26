@@ -485,9 +485,7 @@
         {
           "id": "b4",
           "type": "do.calendar",
-          "config": {
-            "invite_others": false
-          }
+          "config": null
         },
         {
           "id": "b5",
@@ -751,52 +749,6 @@
     "issues": [
       "b3:check_goes_ahead"
     ]
-  },
-  {
-    "name": "invite others needs email and check",
-    "stack": {
-      "schema": 1,
-      "bricks": [
-        {
-          "id": "b1",
-          "type": "when.tap",
-          "config": null
-        },
-        {
-          "id": "b2",
-          "type": "look.my_stuff",
-          "config": {
-            "source": "paste",
-            "text": "x"
-          }
-        },
-        {
-          "id": "b3",
-          "type": "think.extract",
-          "config": {
-            "fields": [
-              "date",
-              "time"
-            ]
-          }
-        },
-        {
-          "id": "b4",
-          "type": "do.calendar",
-          "config": {
-            "invite_others": true
-          }
-        }
-      ]
-    },
-    "issues": [
-      "b4:check_required",
-      "b4:missing_field"
-    ],
-    "fixes": {
-      "b4:check_required": "ask.check",
-      "b4:missing_field": "think.extract"
-    }
   },
   {
     "name": "Go ints and float settings",

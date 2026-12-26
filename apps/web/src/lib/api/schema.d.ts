@@ -432,6 +432,40 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/map/tile/{z}/{x}/{y}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture */
+		get: operations['getMapTile'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/map/pin': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** Where an address is, for a pin on the map to look around on. Signed in only */
+		get: operations['getMapPin'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/shared/lists/{token}': {
 		parameters: {
 			query?: never;
@@ -1391,10 +1425,10 @@ export interface components {
 		SetupQuestion: {
 			key: string;
 			/**
-			 * @description channels: the social accounts to post to; answer with their ids, comma separated
+			 * @description channels: the social accounts to post to; answer with their ids, comma separated. families: people per family with the children's ages in brackets, "2, 4 (6, 9)". stay: the first and the last day, "10.7.2027 – 17.7.2027".
 			 * @enum {string}
 			 */
-			kind: 'text' | 'select' | 'place' | 'list' | 'time' | 'channels';
+			kind: 'text' | 'select' | 'place' | 'list' | 'time' | 'channels' | 'families' | 'stay';
 			/** @description An About me fact (remembered for all helpers) */
 			profile: boolean;
 			text: string;
@@ -2400,6 +2434,8 @@ export interface operations {
 				address?: string;
 				/** @description Several places on one map: "lat,lon" with ";" between them, at most 6 */
 				pins?: string;
+				/** @description With pins: what to write on each pin, one or two letters or digits each, with "," between them: "1,2,3" */
+				labels?: string;
 			};
 			header?: never;
 			path?: never;
@@ -2418,6 +2454,64 @@ export interface operations {
 				};
 			};
 			400: components['responses']['BadRequest'];
+			404: components['responses']['NotFound'];
+			503: components['responses']['Unavailable'];
+		};
+	};
+	getMapTile: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description Zoom, as web maps count it */
+				z: number;
+				x: number;
+				y: number;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The tile */
+			200: {
+				headers: {
+					'Cache-Control'?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'image/png': string;
+				};
+			};
+			400: components['responses']['BadRequest'];
+			401: components['responses']['Unauthorized'];
+			503: components['responses']['Unavailable'];
+		};
+	};
+	getMapPin: {
+		parameters: {
+			query: {
+				address: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The place */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						lat: number;
+						lon: number;
+					};
+				};
+			};
+			400: components['responses']['BadRequest'];
+			401: components['responses']['Unauthorized'];
 			404: components['responses']['NotFound'];
 			503: components['responses']['Unavailable'];
 		};

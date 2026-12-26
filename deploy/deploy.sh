@@ -63,7 +63,13 @@ if [[ ${SKIP_BUILD:-} != 1 && -n $(git status --porcelain) ]]; then
 	}
 	TAG=$TAG-dirty
 fi
-if [[ $ENV_NAME == prod ]]; then MIN=1 MAX=5; else MIN=0 MAX=3; fi
+# Still testing, no users yet: nothing is kept running for speed. API and
+# web sleep when idle and wake on a request (a few seconds). The worker gets
+# no requests, so with a minimum of 0 it stays off: that is production's
+# worker for now, and staging's small one works the queue both share. With
+# users: production MIN=1 and WORKER_MIN=1, and a bigger worker.
+if [[ $ENV_NAME == prod ]]; then MIN=0 MAX=5 WORKER_MIN=0; else MIN=0 MAX=3 WORKER_MIN=1; fi
+WORKER_MEM=256
 
 say() { printf '\n== %s\n' "$*"; }
 
@@ -142,7 +148,7 @@ API_HOST=$(upsert api "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /api/healthz timeou
 	environment-variables.SITE_URL="$SITE_URL" "${SECRETS[@]}")
 
 say "worker"
-upsert worker "$REGISTRY/worker:$TAG" 1024 1 1 /healthz \
+upsert worker "$REGISTRY/worker:$TAG" "$WORKER_MEM" "$WORKER_MIN" 1 /healthz \
 	environment-variables.LAAMO_ENV="$ENV_NAME" environment-variables.HEALTH_ADDR=:8080 \
 	environment-variables.SITE_URL="$SITE_URL" "${SECRETS[@]}" >/dev/null
 

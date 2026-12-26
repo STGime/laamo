@@ -373,3 +373,70 @@ func TestTestRunPick(t *testing.T) {
 		t.Fatalf("real pick: %d cards, payload %v", n, fc2.Payload)
 	}
 }
+
+// limited is a Do brick that takes short texts only, like Post to social
+// with a Bluesky account.
+type limited struct{ max int }
+
+func (limited) Run(_ context.Context, _ *engine.RunContext, in []engine.Card, _ engine.Config) ([]engine.Card, error) {
+	return in, nil
+}
+func (l limited) TextLimit(context.Context, *engine.RunContext, engine.Config) (int, string) {
+	return l.max, "Bluesky"
+}
+
+// What follows takes short texts only: the brick above is told, the card
+// says so, and a text that is too long can't be approved.
+func TestCheckKeepsToTheTextLimit(t *testing.T) {
+	stack := []sb{
+		{ID: "b1", Type: "when.tap"},
+		{ID: "b2", Type: "look.search", Config: cfg{"query": "bakery news"}},
+		{ID: "b3", Type: "think.write", Config: cfg{"what": "a post", "tone": 0.5, "mode": "each"}},
+		{ID: "b4", Type: "ask.check", Config: cfg{"on_timeout": "skip"}},
+		{ID: "b5", Type: "do.chat", Config: cfg{"place": "p1"}},
+	}
+	write := func(told *int, body string) engine.Brick {
+		return engine.BrickFunc(func(ctx context.Context, rc *engine.RunContext, in []engine.Card, _ engine.Config) ([]engine.Card, error) {
+			*told, _ = rc.TextLimit(ctx)
+			for i := range in {
+				in[i].Set("body", body, engine.TrustExtracted)
+			}
+			return in, nil
+		})
+	}
+	e := newEnv(t, stack)
+	var told int
+	e.eng.Bricks["think.write"] = write(&told, "Fresh bread today.")
+	e.eng.Bricks["do.chat"] = limited{max: 30}
+	r := e.run(e.start("manual", false))
+	fc := e.waiting(r)
+	if told != 30 || fc.Payload["max_chars_for"] != "Bluesky" || fc.Payload["too_long"] != nil {
+		t.Fatalf("told %d, payload %+v", told, fc.Payload)
+	}
+	shown := e.cards(fc.ID)
+	long := map[string]map[string]any{shown[0].CardID: {"body": strings.Repeat("ä", 31)}}
+	var tooLong *engine.TooLongError
+	if err := engine.CheckDecision(fc, shown, engine.StateEdited, engine.Decision{Edits: long}); !errors.As(err, &tooLong) || tooLong.Chars != 31 || tooLong.Max != 30 {
+		t.Fatalf("31 characters: %v", err)
+	}
+	// Skipped, it doesn't matter; and 30 characters fit.
+	if err := engine.CheckDecision(fc, shown, engine.StateApproved, engine.Decision{Skip: []string{shown[0].CardID}}); err != nil {
+		t.Fatal(err)
+	}
+	fits := map[string]map[string]any{shown[0].CardID: {"body": strings.Repeat("ä", 30)}}
+	if err := engine.CheckDecision(fc, shown, engine.StateEdited, engine.Decision{Edits: fits}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A text that arrives too long: the card says so, and approving all is refused.
+	e2 := newEnv(t, stack)
+	e2.eng.Bricks["think.write"] = write(&told, strings.Repeat("Fresh bread today. ", 3))
+	e2.eng.Bricks["do.chat"] = limited{max: 30}
+	fc = e2.waiting(e2.run(e2.start("manual", false)))
+	if fc.Payload["too_long"] != true {
+		t.Fatalf("payload %+v", fc.Payload)
+	}
+	if err := engine.CheckDecision(fc, e2.cards(fc.ID), engine.StateApproved, engine.Decision{}); !errors.Is(err, engine.ErrBadDecision) {
+		t.Fatalf("approve all: %v", err)
+	}
+}

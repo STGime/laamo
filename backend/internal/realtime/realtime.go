@@ -73,8 +73,9 @@ func Subscribe(ctx context.Context, baseURL, secretKey string, tables []string, 
 	return ch
 }
 
-// URL returns the realtime WebSocket URL for a project base URL.
-func URL(baseURL, key string) (string, error) {
+// URL returns the realtime WebSocket URL for a project base URL. The key
+// is not part of it: it goes in a header.
+func URL(baseURL string) (string, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
 		return "", err
@@ -88,7 +89,6 @@ func URL(baseURL, key string) (string, error) {
 		return "", fmt.Errorf("realtime: unsupported URL scheme %q", u.Scheme)
 	}
 	u.Path = strings.TrimRight(u.Path, "/") + "/v1/realtime"
-	u.RawQuery = url.Values{"token": {key}}.Encode()
 	return u.String(), nil
 }
 
@@ -100,17 +100,16 @@ func send(ch chan<- Event, ev Event) {
 }
 
 func listen(ctx context.Context, baseURL, key string, tables []string, ch chan<- Event, reconnect bool) error {
-	target, err := URL(baseURL, key)
+	target, err := URL(baseURL)
 	if err != nil {
 		return err
 	}
 	dctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	// The secret key is the token query parameter (the only way Eurobase
-	// realtime accepts it); Origin is the project URL, which its allowlist
-	// accepts.
+	// The secret key goes in a header, never in the URL, so it can't end up
+	// in an access log or a dial error.
 	conn, resp, err := websocket.Dial(dctx, target, &websocket.DialOptions{
-		HTTPHeader: http.Header{"Origin": {strings.TrimRight(baseURL, "/")}},
+		HTTPHeader: http.Header{"Authorization": {"Bearer " + key}},
 	})
 	if resp != nil && resp.Body != nil {
 		_ = resp.Body.Close()

@@ -115,8 +115,11 @@ type RunContext struct {
 	// newest first, so Write it doesn't say the same thing again. Nil when
 	// there's no history to ask (tests).
 	Written func(ctx context.Context) []Written
-	Log     *slog.Logger
-	Now     func() time.Time
+	// TextLimit: the longest text a brick further down takes, and what sets
+	// that limit ("Bluesky"). 0 means no limit. Nil when nobody asks (tests).
+	TextLimit func(ctx context.Context) (max int, who string)
+	Log       *slog.Logger
+	Now       func() time.Time
 
 	usage store.UsageStore
 	// settles: the engine charges this run's credits itself, in whole
@@ -129,6 +132,29 @@ type RunContext struct {
 	extEmails int
 	tokensIn  int
 	tokensOut int
+}
+
+// TextLimiter is a brick that takes texts up to a length only, like Post
+// to social (Bluesky: 300 characters). The bricks above it ask before they
+// write or show a text, so it fits. max 0 means it takes any length.
+type TextLimiter interface {
+	TextLimit(ctx context.Context, rc *RunContext, cfg Config) (max int, who string)
+}
+
+// textLimit is the tightest limit of the bricks in rest.
+func (e *Engine) textLimit(ctx context.Context, rc *RunContext, rest []catalog.StackBrick) (int, string) {
+	best, who := 0, ""
+	for _, sb := range rest {
+		tl, ok := e.Bricks[sb.Type].(TextLimiter)
+		b, known := e.Catalog.Brick(sb.Type)
+		if !ok || !known {
+			continue
+		}
+		if n, w := tl.TextLimit(ctx, rc, Config(b.Config(sb.Config))); n > 0 && (best == 0 || n < best) {
+			best, who = n, w
+		}
+	}
+	return best, who
 }
 
 // Written is a text a brick wrote on an earlier run, and the topic it took

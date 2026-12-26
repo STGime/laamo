@@ -56,10 +56,14 @@
 					{#each tpl.bricks as b (b.id)}<span class={b.group}></span>{/each}
 				</span>
 				<span class="uses">
-					{t('shelf.uses')}:
-					{#if tpl.brain}{t('shelf.brain')}{/if}{#if tpl.places.length}&nbsp;· {t(
-							'shelf.chat'
-						)}{/if}
+					{#if tpl.brain || tpl.places.length}
+						{t('shelf.uses')}:
+						{[tpl.brain ? t('shelf.brain') : '', tpl.places.length ? t('shelf.chat') : '']
+							.filter(Boolean)
+							.join(' · ')}
+					{:else}
+						{t('shelf.noBrain')}
+					{/if}
 				</span>
 			</span>
 		</a>

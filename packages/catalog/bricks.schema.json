@@ -328,6 +328,13 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "input": {
+          "description": "A picker for a text setting: families (adults, children and their ages) or stay (first and last day). It writes plain text, and the text field comes back for anything it didn't write.",
+          "enum": [
+            "families",
+            "stay"
+          ]
+        },
         "max_length": {
           "type": "integer",
           "minimum": 1

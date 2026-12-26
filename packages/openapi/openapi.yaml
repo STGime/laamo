@@ -729,6 +729,12 @@ paths:
           schema:
             type: string
             maxLength: 200
+        - name: labels
+          in: query
+          description: 'With pins: what to write on each pin, one or two letters or digits each, with "," between them: "1,2,3"'
+          schema:
+            type: string
+            maxLength: 20
       responses:
         '200':
           description: The map
@@ -743,6 +749,84 @@ paths:
                 format: binary
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /map/tile/{z}/{x}/{y}:
+    get:
+      operationId: getMapTile
+      summary: One square of the map to look around on (PNG, 512×512 pixels for 256 points). Signed in only. The app puts tiles side by side, so moving the map needs no new picture
+      tags: [lists]
+      parameters:
+        - name: z
+          in: path
+          required: true
+          description: Zoom, as web maps count it
+          schema:
+            type: integer
+            minimum: 3
+            maximum: 18
+        - name: x
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+        - name: y
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: The tile
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /map/pin:
+    get:
+      operationId: getMapPin
+      summary: Where an address is, for a pin on the map to look around on. Signed in only
+      tags: [lists]
+      parameters:
+        - name: address
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: The place
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lat, lon]
+                properties:
+                  lat:
+                    type: number
+                  lon:
+                    type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '503':
@@ -2424,8 +2508,11 @@ components:
           type: string
         kind:
           type: string
-          enum: [text, select, place, list, time, channels]
-          description: "channels: the social accounts to post to; answer with their ids, comma separated"
+          enum: [text, select, place, list, time, channels, families, stay]
+          description: >-
+            channels: the social accounts to post to; answer with their ids, comma separated.
+            families: people per family with the children's ages in brackets, "2, 4 (6, 9)".
+            stay: the first and the last day, "10.7.2027 – 17.7.2027".
         profile:
           type: boolean
           description: An About me fact (remembered for all helpers)

@@ -16,8 +16,11 @@ type Workspace struct {
 	Timezone string `json:"timezone"`
 	Locale   string `json:"locale"`
 	// TimeFormat: "24h" (default) or "12h" (AM/PM), for showing times.
-	TimeFormat string         `json:"time_format,omitempty"`
-	Plan       string         `json:"plan"`
+	TimeFormat string `json:"time_format,omitempty"`
+	Plan       string `json:"plan"`
+	// OwnerEmail: the address the owner signs in with, kept so a helper can
+	// email its owner (a calendar invite). Nothing else is ever sent to.
+	OwnerEmail string         `json:"owner_email,omitempty"`
 	Profile    map[string]any `json:"profile"` // About me facts
 	Needs      []string       `json:"needs"`   // onboarding chips (template categories), at most 3
 	CreatedAt  time.Time      `json:"created_at,omitzero"`
@@ -39,6 +42,7 @@ type WorkspacePatch struct {
 	TimeFormat *string        `json:"time_format,omitempty"`
 	Profile    map[string]any `json:"profile,omitempty"` // replaces the whole profile
 	Needs      *[]string      `json:"needs,omitempty"`   // replaces the list
+	OwnerEmail *string        `json:"owner_email,omitempty"`
 }
 
 // Member roles.

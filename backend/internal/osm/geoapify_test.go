@@ -39,11 +39,16 @@ func TestGeoapify(t *testing.T) {
 	var calls []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("apiKey") != "k3y" {
+		// The key comes in a header; a key in the URL is a bug.
+		if r.Header.Get("X-Api-Key") != "k3y" || q.Has("apiKey") {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
 		calls = append(calls, r.URL.Path+" "+q.Get("categories")+" "+q.Get("name")+" "+q.Get("filter"))
+		if strings.HasPrefix(r.URL.Path, "/v1/tile/") {
+			_, _ = w.Write([]byte("PNG"))
+			return
+		}
 		switch r.URL.Path {
 		case "/v1/geocode/search":
 			_, _ = w.Write([]byte(`{"results":[{"formatted":"Leipzig, SN, Deutschland","lat":51.34,"lon":12.37}]}`))
@@ -101,12 +106,28 @@ func TestGeoapify(t *testing.T) {
 	}
 	calls = calls[:len(calls)-1] // the one map call
 	for range 2 {
-		if img, err := g.PinMap(ctx, [][2]float64{{55.5, 8.1}, {55.51, 8.12}}); err != nil || string(img) != "JPEG" {
+		if img, err := g.PinMap(ctx, [][2]float64{{55.5, 8.1}, {55.51, 8.12}}, []string{"1", "2"}); err != nil || string(img) != "JPEG" {
 			t.Fatalf("pins %q %v", img, err)
 		}
 	}
 	if c := calls[len(calls)-1]; !strings.Contains(c, "rect:8.09600,55.49700,8.12400,55.51300") || strings.Count(c, "lonlat:") != 2 {
 		t.Fatalf("pins query %q", c)
+	}
+	// A tile of the map to look around on: fetched once, then kept.
+	before := len(calls)
+	for range 2 {
+		if img, err := g.Tile(ctx, 14, 8564, 5123); err != nil || string(img) != "PNG" {
+			t.Fatalf("tile %q %v", img, err)
+		}
+	}
+	if c := calls[len(calls)-1]; len(calls) != before+1 || !strings.HasPrefix(c, "/v1/tile/osm-bright-grey/14/8564/5123@2x.png") {
+		t.Fatalf("tile call %q (%d calls)", c, len(calls)-before)
+	}
+	calls = calls[:len(calls)-1] // the one tile call
+	for _, bad := range [][3]int{{2, 0, 0}, {19, 0, 0}, {14, 1 << 14, 0}, {14, 0, -1}} {
+		if _, err := g.Tile(ctx, bad[0], bad[1], bad[2]); err == nil {
+			t.Fatalf("tile %v accepted", bad)
+		}
 	}
 	calls = calls[:len(calls)-1]
 

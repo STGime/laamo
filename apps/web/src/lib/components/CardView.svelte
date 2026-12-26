@@ -3,17 +3,28 @@
 	import type { Schemas } from '#lib/api/client.ts';
 	import { i18n, t, type Key } from '#lib/i18n/index.svelte.ts';
 	import { mailto, safeURL } from '#lib/links.ts';
+	import { eventWhen } from '#lib/time.ts';
+	import { textLength } from '#lib/text.ts';
 	import { columnLabel, morePictures, osmSource, READING } from '#lib/lists.ts';
-	import { homesOf, pinsOf } from '#lib/homes.ts';
-	import HomePhoto from './HomePhoto.svelte';
+	import { homesOf } from '#lib/homes.ts';
+	import HomesList from './HomesList.svelte';
 	import MapThumb from './MapThumb.svelte';
 	import Picture from './Picture.svelte';
 
 	let {
 		card,
 		edits = $bindable(),
-		editing = false
-	}: { card: Schemas['Card']; edits?: Record<string, string>; editing?: boolean } = $props();
+		editing = false,
+		maxChars = 0,
+		maxFor = ''
+	}: {
+		card: Schemas['Card'];
+		edits?: Record<string, string>;
+		editing?: boolean;
+		/** The most characters the text may have where it goes next (0: any), and who says so. */
+		maxChars?: number;
+		maxFor?: string;
+	} = $props();
 
 	const text = (k: string) => {
 		const v = card.fields[k];
@@ -62,12 +73,27 @@
 	});
 	// Fields a person may change before something goes out.
 	const href = $derived(safeURL(text('url') || text('website')));
-	const editable = $derived([
-		...['email', 'subject', 'title', 'body', 'items'].filter((k) => text(k) !== ''),
-		...details
-	]);
+	// A calendar entry a helper proposes: its day, time and place can all be
+	// set right before it goes into the calendar, also the ones not found.
+	const event = $derived(card.kind === 'event');
+	const EVENT = ['title', 'date', 'time', 'end_time', 'place', 'summary'];
+	const editable = $derived(
+		event
+			? EVENT
+			: [
+					...['email', 'subject', 'title', 'body', 'items'].filter((k) => text(k) !== ''),
+					...details
+				]
+	);
+	const OWN_LABEL = ['email', 'subject', 'title', 'body'];
 	const label = (k: string) =>
-		RECEIPT.includes(k) || k === 'items' ? columnLabel(k, i18n.lang) : t(`field.${k}` as Key);
+		event && k === 'summary'
+			? t('field.note')
+			: OWN_LABEL.includes(k)
+				? t(`field.${k}` as Key)
+				: columnLabel(k, i18n.lang);
+	const hint = (k: string) =>
+		event && k === 'date' ? 'YYYY-MM-DD' : event && k.endsWith('time') ? 'HH:MM' : undefined;
 	const untrusted = (k: string) => card.trust[k] === 'untrusted';
 	// An email the helper received: who sent it, and whether Laamo could
 	// check the sender (anyone can write any From).
@@ -130,6 +156,9 @@
 	function value(k: string) {
 		return edits?.[k] ?? text(k);
 	}
+	// The text as it will go out, counted the way the networks count.
+	const chars = $derived(textLength(edits?.body ?? text('body')));
+	const over = $derived(maxChars > 0 ? chars - maxChars : 0);
 	function set(k: string, v: string) {
 		const next = { ...(edits ?? {}) };
 		if (v === text(k)) delete next[k];
@@ -147,10 +176,25 @@
 					<textarea
 						rows={k === 'items' ? 8 : 5}
 						value={value(k)}
+						aria-invalid={k === 'body' && over > 0}
 						oninput={(e) => set(k, e.currentTarget.value)}></textarea>
+					{#if k === 'body' && maxChars > 0}
+						<span class="count" class:over={over > 0} aria-live="polite"
+							>{over > 0
+								? t('feed.check.tooLong', { over, who: maxFor })
+								: t('feed.check.chars', { n: chars, max: maxChars, who: maxFor })}</span
+						>
+					{/if}
 				{:else}
 					<input
-						type={k === 'email' ? 'email' : 'text'}
+						type={k === 'email'
+							? 'email'
+							: event && k === 'date'
+								? 'date'
+								: event && k.endsWith('time')
+									? 'time'
+									: 'text'}
+						placeholder={hint(k)}
 						value={value(k)}
 						oninput={(e) => set(k, e.currentTarget.value)}
 					/>
@@ -171,6 +215,12 @@
 				{/each}
 			</dl>
 		{/if}
+		{#if event}
+			<p class="when">
+				{eventWhen(value('date'), value('time'), value('end_time'), i18n.lang)}
+			</p>
+			{#if value('place')}<p class="where">{value('place')}</p>{/if}
+		{/if}
 		{#if sender}
 			<p class="host">
 				✉️ {sender} · {t(senderChecked ? 'feed.senderChecked' : 'feed.senderNotChecked')}
@@ -179,34 +229,11 @@
 		{#if offer}
 			<p class="price display">{price}</p>
 			{#if text('sizes')}<p class="facts">{text('sizes')}</p>{/if}
+			{#if text('also')}<p class="facts">{text('also')}</p>{/if}
 			{#if !business && text('address')}<p class="where">{text('address')}</p>{/if}
 		{/if}
 		{#if homes.length}
-			<p class="facts">{[t('homes.total'), text('homes_apart')].filter(Boolean).join(' · ')}</p>
-			<ul class="homes">
-				{#each homes as h, i (i)}
-					<li>
-						{#if h.photo}<HomePhoto id={h.photo} alt={h.name} />{/if}
-						<p class="line"><strong>{h.for}</strong><strong>{h.price}</strong></p>
-						{#if h.url}<a href={h.url} target="_blank" rel="noopener noreferrer nofollow"
-								>{h.name || t('homes.open')} ↗</a
-							>{:else}{h.name}{/if}
-						<p class="facts">
-							{[
-								h.location,
-								h.guests && t('homes.guests', { n: h.guests }),
-								h.bedrooms &&
-									t(h.bedrooms === 1 ? 'homes.bedroom' : 'homes.bedrooms', { n: h.bedrooms }),
-								h.rating && `★ ${h.rating.toLocaleString(i18n.lang)}`
-							]
-								.filter(Boolean)
-								.join(' · ')}
-						</p>
-					</li>
-				{/each}
-			</ul>
-			{#if pinsOf(homes)}<MapThumb pins={pinsOf(homes)} />{/if}
-			<p class="host">{t('homes.note')}</p>
+			<HomesList {homes} apart={text('homes_apart')} />
 		{/if}
 		{#if business}
 			{#if text('address') || away}
@@ -222,7 +249,14 @@
 		{/if}
 		{#if email}<p class="email">→ {edits?.email ?? email}</p>{/if}
 		{#if body && !offer && !homes.length}<p class="body">
-				{(edits?.body ?? body).slice(0, bodyMax)}{body.length > bodyMax ? '…' : ''}
+				{(edits?.body ?? (event ? edits?.summary : undefined) ?? body).slice(
+					0,
+					bodyMax
+				)}{body.length > bodyMax ? '…' : ''}
+			</p>{/if}
+		{#if event && text('for')}<p class="host">{text('for')}</p>{/if}
+		{#if over > 0}<p class="count over" role="alert">
+				{t('feed.check.tooLong', { over, who: maxFor })}
 			</p>{/if}
 		{#each reading as k (k)}
 			<div class="reading">
@@ -305,7 +339,8 @@
 	.body {
 		white-space: pre-line;
 	}
-	.email {
+	.email,
+	.when {
 		font-weight: 700;
 	}
 	.host {
@@ -324,6 +359,16 @@
 		font-weight: 700;
 	}
 	input,
+	.count {
+		display: block;
+		margin: var(--space-1) 0 0;
+		color: var(--muted);
+		font-size: var(--text-sm);
+	}
+	.count.over {
+		color: var(--danger);
+		font-weight: 600;
+	}
 	textarea {
 		min-height: var(--tap-min);
 		padding: var(--space-2) var(--space-3);
@@ -337,24 +382,6 @@
 	.facts {
 		margin: var(--space-1) 0 0;
 		font-size: var(--text-sm);
-	}
-	.homes {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		margin: var(--space-2) 0 0;
-		padding: 0;
-		list-style: none;
-		overflow-wrap: anywhere;
-	}
-	.homes a {
-		color: var(--ink);
-		font-weight: 600;
-	}
-	.line {
-		display: flex;
-		justify-content: space-between;
-		gap: var(--space-3);
 	}
 	.details {
 		display: grid;

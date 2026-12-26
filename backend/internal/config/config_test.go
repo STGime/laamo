@@ -57,6 +57,7 @@ func TestProjectID(t *testing.T) {
 		t.Fatal("prod needs EUROBASE_PROJECT_ID")
 	}
 	t.Setenv("EUROBASE_PROJECT_ID", "p1")
+	t.Setenv("LAAMO_MASTER_KEYS", "") // a developer's .env may set it
 	if _, err := Load(); err == nil {
 		t.Fatal("prod needs LAAMO_MASTER_KEYS")
 	}

@@ -14,20 +14,16 @@ import (
 	qeb "github.com/STGime/laamo/backend/internal/queue/eurobase"
 )
 
-// realtimeServer mimics Eurobase realtime: checks token and Origin, acks the
+// realtimeServer mimics Eurobase realtime: checks the key header, acks the
 // subscription, then sends events. The first connection is dropped after one
 // event to exercise reconnecting.
 func realtimeServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
 	var conns atomic.Int32
-	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/realtime" || r.URL.Query().Get("token") != "eb_sk_test" {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The key comes in a header; a key anywhere in the URL is a bug.
+		if r.URL.Path != "/v1/realtime" || r.URL.RawQuery != "" || r.Header.Get("Authorization") != "Bearer eb_sk_test" {
 			http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
-			return
-		}
-		if r.Header.Get("Origin") != srv.URL {
-			http.Error(w, "bad origin", http.StatusForbidden)
 			return
 		}
 		c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})

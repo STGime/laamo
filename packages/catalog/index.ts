@@ -83,6 +83,8 @@ export interface Setting {
 	max?: number;
 	step?: number;
 	max_length?: number;
+	/** A picker that writes this text setting (who comes along, the days of a stay) */
+	input?: 'families' | 'stay';
 	ends?: [Text, Text];
 	place_types?: PlaceType[];
 	create?: boolean;
