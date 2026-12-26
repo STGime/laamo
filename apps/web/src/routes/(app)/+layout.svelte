@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { navigating, page } from '$app/state';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { navigating, page, updated } from '$app/state';
 	import { busy } from '#lib/busy.svelte.ts';
 	import NotInvited from '#lib/components/NotInvited.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
@@ -24,6 +24,18 @@
 
 	$effect(() => {
 		session.refresh();
+	});
+	// A newer app was deployed while this tab was open: the next screen is
+	// loaded from the server, so it comes with the new app. Never in the
+	// middle of a screen, where something may be half typed.
+	beforeNavigate(({ willUnload, to }) => {
+		if (updated.current && !willUnload && to?.url) location.href = to.url.href;
+	});
+	// Back on a tab that was in the background: look for a newer app now.
+	$effect(() => {
+		const look = () => document.visibilityState === 'visible' && updated.check();
+		document.addEventListener('visibilitychange', look);
+		return () => document.removeEventListener('visibilitychange', look);
 	});
 	$effect(() => {
 		const s = session.status;
