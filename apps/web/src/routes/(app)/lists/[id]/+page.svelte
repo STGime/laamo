@@ -1,5 +1,7 @@
 <!-- One list: search, sort, delete rows, export CSV, share a read-only link. -->
 <script lang="ts">
+	import HomesList from '#lib/components/HomesList.svelte';
+	import { HOMES_HIDE, rowHomes } from '#lib/homes.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Schemas } from '#lib/api/client.ts';
@@ -223,6 +225,7 @@
 					{@const heading = rowHeading(r.data)}
 					{@const picture = rowPicture(r.data)}
 					{@const mark = resultMark(r.data.result)}
+					{@const homes = rowHomes(r.data)}
 					<li>
 						<div class="cells">
 							<!-- The result first: it is what the row is for. -->
@@ -236,6 +239,8 @@
 								{#each columns as c (c)}
 									{#if c === 'image' || c === 'image_alt' || c === 'more_images'}
 										<!-- shown as the picture below -->
+									{:else if homes.length && HOMES_HIDE.includes(c)}
+										<!-- the homes below say it -->
 									{:else if (c === 'result' && mark) || longCell(c, r.data[c])}
 										<!-- shown above, or to open below -->
 									{:else if r.data[c] != null && r.data[c] !== '' && r.data[c] !== heading}
@@ -249,7 +254,15 @@
 									{/if}
 								{/each}
 							</dl>
-							{#each columns.filter((c) => longCell(c, r.data[c]) && r.data[c] !== heading) as c (c)}
+							{#if homes.length}
+								<div class="homes">
+									<HomesList
+										{homes}
+										apart={typeof r.data.homes_apart === 'string' ? r.data.homes_apart : ''}
+									/>
+								</div>
+							{/if}
+							{#each columns.filter((c) => longCell(c, r.data[c]) && r.data[c] !== heading && !(homes.length && HOMES_HIDE.includes(c))) as c (c)}
 								<!-- An email's text and the like: there to look up, closed until asked for. -->
 								<details class="long">
 									<summary
@@ -386,6 +399,9 @@
 {/if}
 
 <style>
+	.homes {
+		margin-top: var(--space-2);
+	}
 	.note {
 		margin: 0;
 		padding: var(--space-4) var(--gutter);

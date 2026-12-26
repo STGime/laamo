@@ -3,6 +3,8 @@
 	import { page } from '$app/state';
 	import { api, type Schemas } from '#lib/api/client.ts';
 	import Checklist from '#lib/components/Checklist.svelte';
+	import HomesList from '#lib/components/HomesList.svelte';
+	import { HOMES_HIDE, rowHomes } from '#lib/homes.ts';
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
 	import { cellHref, cellText, columnLabel, osmSource, rowHeading } from '#lib/lists.ts';
 
@@ -40,11 +42,14 @@
 			<ul>
 				{#each list.rows as r (r.id)}
 					{@const heading = rowHeading(r.data)}
+					{@const homes = rowHomes(r.data)}
 					<li>
 						{#if heading}<strong>{heading}</strong>{/if}
 						<dl>
 							{#each columns as c (c)}
-								{#if r.data[c] != null && r.data[c] !== '' && r.data[c] !== heading}
+								{#if homes.length && HOMES_HIDE.includes(c)}
+									<!-- the homes below say it -->
+								{:else if r.data[c] != null && r.data[c] !== '' && r.data[c] !== heading}
 									{@const href = cellHref(c, r.data[c])}
 									<dt>{columnLabel(c, i18n.lang)}</dt>
 									<dd>
@@ -55,6 +60,15 @@
 								{/if}
 							{/each}
 						</dl>
+						{#if homes.length}
+							<div class="homes">
+								<HomesList
+									{homes}
+									apart={typeof r.data.homes_apart === 'string' ? r.data.homes_apart : ''}
+									signedIn={false}
+								/>
+							</div>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -71,6 +85,9 @@
 </main>
 
 <style>
+	.homes {
+		margin-top: var(--space-2);
+	}
 	main {
 		padding: var(--space-6) var(--gutter);
 	}

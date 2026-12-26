@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homesOf, pinsOf } from './homes.ts';
+import { homesOf, pinsOf, rowHomes } from './homes.ts';
 
 describe('homes on a card', () => {
 	it('reads them and their pins', () => {
@@ -26,5 +26,30 @@ describe('homes on a card', () => {
 		expect(homesOf([{ name: 'x', url: 'javascript:alert(1)' }])[0].url).toBeNull();
 		expect(homesOf(['a', null, {}])).toEqual([]);
 		expect(homesOf('text')).toEqual([]);
+	});
+});
+
+describe('rowHomes', () => {
+	it('takes the homes a row kept', () => {
+		const homes = [
+			{ for: '2 adults', name: 'Hus', price: '€780', url: 'https://www.holidu.de/d/1' }
+		];
+		expect(rowHomes({ homes, homes_apart: 'at most 50 m apart', snippet: 'x' })).toHaveLength(1);
+	});
+	it('reads a row saved before homes were kept from its text', () => {
+		const snippet = [
+			'2 adults, 3 children: Vacation Home Alperosevej 2 E with Terrace, €1,088 https://www.holidu.de/d/69541512?checkin=2027-06-30&adults=2',
+			'2 Erwachsene: Nørrevang 43, mit Terrasse, 762 € https://www.holidu.de/d/69541575?x=1'
+		].join('\n');
+		const got = rowHomes({ homes_apart: 'at most 50 m apart', snippet });
+		expect(got.map((h) => [h.for, h.name, h.price])).toEqual([
+			['2 adults, 3 children', 'Vacation Home Alperosevej 2 E with Terrace', '€1,088'],
+			['2 Erwachsene', 'Nørrevang 43, mit Terrasse', '762 €']
+		]);
+		expect(got[0].url).toContain('holidu.de/d/69541512');
+	});
+	it('leaves other rows alone', () => {
+		expect(rowHomes({ snippet: 'a: b, €5 https://x.example' })).toEqual([]);
+		expect(rowHomes({ homes_apart: 'x', snippet: 'just text' })).toEqual([]);
 	});
 });
