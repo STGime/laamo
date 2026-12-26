@@ -7,6 +7,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/session.svelte.ts';
 	import MapViewer from './MapViewer.svelte';
+	import type { MapTag } from '#lib/homes.ts';
 
 	// location: "lat,lon". Without it, address is looked up by the server.
 	// pins: several places on one map ("lat,lon;lat,lon").
@@ -14,8 +15,16 @@
 		location = '',
 		address = '',
 		pins = '',
+		tags = [],
 		href
-	}: { location?: string; address?: string; pins?: string; href?: string | null } = $props();
+	}: {
+		location?: string;
+		address?: string;
+		pins?: string;
+		/** What each pin stands for, in the pins' order: the pins get its label. */
+		tags?: MapTag[];
+		href?: string | null;
+	} = $props();
 
 	let src = $state<string | null>(null);
 	let failed = $state(false);
@@ -24,7 +33,10 @@
 	// What the pins are, for the small map and the big one alike.
 	const place = $derived.by(() => {
 		const [lat, lon] = location ? location.split(',').map(Number) : [NaN, NaN];
-		if (pins) return { pins };
+		if (pins)
+			return tags.length === pins.split(';').length
+				? { pins, labels: tags.map((x) => x.label).join(',') }
+				: { pins };
 		if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
 		return address.trim() ? { address: address.trim().slice(0, 200) } : null;
 	});
@@ -57,7 +69,7 @@
 		<img {src} alt={t('osm.mapAlt')} width="560" height="200" loading="lazy" />
 		<span class="more" aria-hidden="true">{t('map.openShort')}</span>
 	</button>
-	<MapViewer bind:open={looking} {place} {href} />
+	<MapViewer bind:open={looking} {place} {tags} {href} />
 {/if}
 
 <style>

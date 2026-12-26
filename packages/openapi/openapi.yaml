@@ -729,6 +729,12 @@ paths:
           schema:
             type: string
             maxLength: 200
+        - name: labels
+          in: query
+          description: 'With pins: what to write on each pin, one or two letters or digits each, with "," between them: "1,2,3"'
+          schema:
+            type: string
+            maxLength: 20
       responses:
         '200':
           description: The map

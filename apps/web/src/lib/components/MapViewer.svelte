@@ -23,15 +23,19 @@
 		type MapView,
 		type Pin
 	} from '#lib/mapview.ts';
+	import type { MapTag } from '#lib/homes.ts';
 
 	// place: what the pins are, as the small map asks for it.
 	let {
 		open = $bindable(false),
 		place,
+		tags = [],
 		href
 	}: {
 		open?: boolean;
 		place: { pins: string } | { lat: number; lon: number } | { address: string };
+		/** What each pin stands for, in the pins' order. */
+		tags?: MapTag[];
 		href?: string | null;
 	} = $props();
 
@@ -123,6 +127,13 @@
 		if (next.zoom === view.zoom) return;
 		before = view;
 		view = next;
+	}
+	// From the list under the map: that pin in the middle, close enough to
+	// tell it from its neighbours.
+	function show(pin: Pin) {
+		if (!view) return;
+		before = null;
+		view = { ...pin, zoom: Math.max(view.zoom, 16) };
 	}
 	function home() {
 		if (!pins.length) return;
@@ -263,7 +274,12 @@
 					style:top="{at.top}px"
 				>
 					<path d="M12 33C12 33 2 19 2 11.5a10 10 0 0120 0C22 19 12 33 12 33z" />
-					<circle cx="12" cy="11.5" r="4" />
+					{#if tags[i]}
+						<circle cx="12" cy="11.5" r="7" />
+						<text x="12" y="15.2" text-anchor="middle">{tags[i].label}</text>
+					{:else}
+						<circle cx="12" cy="11.5" r="4" />
+					{/if}
 				</svg>
 			{/each}
 		{/if}
@@ -298,6 +314,18 @@
 			>
 		</span>
 	</div>
+	{#if tags.length && tags.length === pins.length}
+		<ol class="legend">
+			{#each tags as tag, i (i)}
+				<li>
+					<button type="button" onclick={() => show(pins[i])}>
+						<span class="no">{tag.label}</span>
+						<span class="what"><strong>{tag.title}</strong>{tag.detail}</span>
+					</button>
+				</li>
+			{/each}
+		</ol>
+	{/if}
 	<p class="links">
 		<button type="button" class="link" disabled={!view} onclick={home}>{t('map.reset')}</button>
 		{#if href}
@@ -349,6 +377,52 @@
 	}
 	.pin circle {
 		fill: var(--white);
+	}
+	.pin text {
+		fill: var(--ink);
+		font-size: 10px;
+		font-weight: 800;
+	}
+	.legend {
+		margin: var(--space-3) 0 0;
+		padding: 0;
+		list-style: none;
+		border-top: var(--border);
+	}
+	.legend button {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		width: 100%;
+		min-height: var(--tap-min);
+		padding: var(--space-2) 0;
+		border: 0;
+		border-bottom: var(--border);
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.no {
+		flex: none;
+		display: grid;
+		place-items: center;
+		min-width: 1.75em;
+		height: 1.75em;
+		border: 2px solid var(--ink);
+		border-radius: 1em;
+		background: var(--accent);
+		color: var(--on-red);
+		font-size: var(--text-sm);
+		font-weight: 800;
+	}
+	.what {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		font-size: var(--text-sm);
+		overflow-wrap: anywhere;
 	}
 	.credit {
 		position: absolute;

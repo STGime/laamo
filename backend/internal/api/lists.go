@@ -853,7 +853,16 @@ func (s *Server) GetMap(ctx context.Context, req GetMapRequestObject) (GetMapRes
 	var img []byte
 	var err error
 	if several {
-		img, err = s.maps.PinMap(ctx, pins)
+		var labels []string
+		if l := deref(req.Params.Labels); l != "" {
+			// One or two letters or digits each: they go into the map
+			// service's request as they are.
+			labels = strings.Split(l, ",")
+			if len(labels) != len(pins) || slices.ContainsFunc(labels, func(s string) bool { return !pinLabelRe.MatchString(s) }) {
+				return bad("labels are one for each pin, one or two letters or digits: 1,2,3")
+			}
+		}
+		img, err = s.maps.PinMap(ctx, pins, labels)
 	} else {
 		img, err = s.maps.StaticMap(ctx, pins[0][0], pins[0][1])
 	}
@@ -905,6 +914,8 @@ func (s *Server) GetMapPin(ctx context.Context, req GetMapPinRequestObject) (Get
 	}
 	return GetMapPin200JSONResponse{Lat: float32(place.Lat), Lon: float32(place.Lon)}, nil
 }
+
+var pinLabelRe = regexp.MustCompile(`^[0-9A-Za-z]{1,2}$`)
 
 // maxPins on one map: as many homes as Find homes together puts in a set.
 const maxPins = 6

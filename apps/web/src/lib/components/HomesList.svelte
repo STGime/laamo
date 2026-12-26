@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { i18n, t } from '#lib/i18n/index.svelte.ts';
-	import { pinsOf, type Home } from '#lib/homes.ts';
+	import { pinsOf, tagsOf, type Home } from '#lib/homes.ts';
 	import HomePhoto from './HomePhoto.svelte';
 	import MapThumb from './MapThumb.svelte';
 
@@ -22,7 +22,10 @@
 	{#each homes as h, i (i)}
 		<li>
 			{#if h.photo && signedIn}<HomePhoto id={h.photo} alt={h.name} />{/if}
-			<p class="line"><strong>{h.for}</strong><strong>{h.price}</strong></p>
+			<p class="line">
+				<!-- The number is the one on this home's pin. -->
+				<strong><span class="no">{i + 1}</span>{h.for}</strong><strong>{h.price}</strong>
+			</p>
 			{#if h.url}<a href={h.url} target="_blank" rel="noopener noreferrer nofollow"
 					>{h.name || t('homes.open')} ↗</a
 				>{:else}{h.name}{/if}
@@ -39,7 +42,7 @@
 		</li>
 	{/each}
 </ul>
-{#if signedIn && pinsOf(homes)}<MapThumb pins={pinsOf(homes)} />{/if}
+{#if signedIn && pinsOf(homes)}<MapThumb pins={pinsOf(homes)} tags={tagsOf(homes)} />{/if}
 <p class="note">{t('homes.note')}</p>
 
 <style>
@@ -67,6 +70,20 @@
 		display: flex;
 		justify-content: space-between;
 		gap: var(--space-3);
+	}
+	.no {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.5em;
+		height: 1.5em;
+		margin-right: var(--space-2);
+		padding: 0 0.3em;
+		border: 2px solid var(--ink);
+		border-radius: 1em;
+		background: var(--accent);
+		color: var(--on-red);
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
 	}
 	.note {
 		margin-top: var(--space-2);

@@ -105,7 +105,7 @@ func TestGeoapify(t *testing.T) {
 	}
 	calls = calls[:len(calls)-1] // the one map call
 	for range 2 {
-		if img, err := g.PinMap(ctx, [][2]float64{{55.5, 8.1}, {55.51, 8.12}}); err != nil || string(img) != "JPEG" {
+		if img, err := g.PinMap(ctx, [][2]float64{{55.5, 8.1}, {55.51, 8.12}}, []string{"1", "2"}); err != nil || string(img) != "JPEG" {
 			t.Fatalf("pins %q %v", img, err)
 		}
 	}

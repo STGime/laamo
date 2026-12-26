@@ -1806,6 +1806,9 @@ type GetMapParams struct {
 
 	// Pins Several places on one map: "lat,lon" with ";" between them, at most 6
 	Pins *string `form:"pins,omitempty" json:"pins,omitempty"`
+
+	// Labels With pins: what to write on each pin, one or two letters or digits each, with "," between them: "1,2,3"
+	Labels *string `form:"labels,omitempty" json:"labels,omitempty"`
 }
 
 // GetMapPinParams defines parameters for GetMapPin.
@@ -5356,6 +5359,18 @@ func NewGetMapRequest(server string, params *GetMapParams) (*http.Request, error
 		if params.Pins != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pins", *params.Pins, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Labels != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "labels", *params.Labels, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -15554,6 +15569,19 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pins"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pins", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "labels" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "labels", r.URL.Query(), &params.Labels, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "labels"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "labels", Err: err})
 		}
 		return
 	}
