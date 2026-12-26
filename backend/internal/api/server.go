@@ -99,7 +99,9 @@ type HomePhotos interface {
 type MapMaker interface {
 	StaticMap(ctx context.Context, lat, lon float64) ([]byte, error)
 	// PinMap shows several places on one map.
-	PinMap(ctx context.Context, pins [][2]float64) ([]byte, error)
+	PinMap(ctx context.Context, pins [][2]float64, labels []string) ([]byte, error)
+	// Tile is one square of the map to look around on.
+	Tile(ctx context.Context, z, x, y int) ([]byte, error)
 	// Geocode finds where an address is.
 	Geocode(ctx context.Context, q, lang string) (osm.Place, error)
 }
