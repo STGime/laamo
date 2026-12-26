@@ -49,7 +49,9 @@ func TestGeoapify(t *testing.T) {
 		case "/v1/geocode/search":
 			_, _ = w.Write([]byte(`{"results":[{"formatted":"Leipzig, SN, Deutschland","lat":51.34,"lon":12.37}]}`))
 		case "/v1/staticmap":
-			if !strings.Contains(q.Get("marker"), "lonlat:12.37000,51.34000") {
+			if m := q.Get("marker"); m != "" && q.Get("area") != "" {
+				calls[len(calls)-1] += q.Get("area") + " " + m
+			} else if !strings.Contains(m, "lonlat:12.37000,51.34000") {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
@@ -99,6 +101,15 @@ func TestGeoapify(t *testing.T) {
 		t.Fatal("bad location accepted")
 	}
 	calls = calls[:len(calls)-1] // the one map call
+	for range 2 {
+		if img, err := g.PinMap(ctx, [][2]float64{{55.5, 8.1}, {55.51, 8.12}}); err != nil || string(img) != "JPEG" {
+			t.Fatalf("pins %q %v", img, err)
+		}
+	}
+	if c := calls[len(calls)-1]; !strings.Contains(c, "rect:8.09600,55.49700,8.12400,55.51300") || strings.Count(c, "lonlat:") != 2 {
+		t.Fatalf("pins query %q", c)
+	}
+	calls = calls[:len(calls)-1]
 
 	// Cached: no new call.
 	_, _ = g.Geocode(ctx, "Leipzig", "de")

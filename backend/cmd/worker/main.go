@@ -25,6 +25,7 @@ import (
 	"github.com/STGime/laamo/backend/internal/engine"
 	"github.com/STGime/laamo/backend/internal/engine/tmpl"
 	eb "github.com/STGime/laamo/backend/internal/eurobase"
+	"github.com/STGime/laamo/backend/internal/holidu"
 	"github.com/STGime/laamo/backend/internal/images"
 	"github.com/STGime/laamo/backend/internal/llm"
 	"github.com/STGime/laamo/backend/internal/mail"
@@ -122,7 +123,7 @@ func serveHealth(ctx context.Context, addr string, log *slog.Logger) {
 
 func brickDeps(cfg config.Config, log *slog.Logger, st store.Store) bricks.Deps {
 	d := bricks.Deps{SearchCostEUR: cfg.SearchCostEUR, Store: st, Chat: &chat.Sender{}, Pages: &web.Fetcher{},
-		Businesses: businessFinder(cfg), Posta: posta.New(cfg.PostaPartnerKey, cfg.PostaURL),
+		Businesses: businessFinder(cfg), Homes: &holidu.Client{Limit: search.NewLimiter(4)}, Posta: posta.New(cfg.PostaPartnerKey, cfg.PostaURL),
 		PostaHookURL: cfg.SiteURL + posta.HookPath}
 	if d.Posta == nil {
 		log.Warn("no POSTA_PARTNER_KEY: Post to social is off")

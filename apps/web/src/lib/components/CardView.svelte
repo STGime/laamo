@@ -6,6 +6,8 @@
 	import { eventWhen } from '#lib/time.ts';
 	import { textLength } from '#lib/text.ts';
 	import { columnLabel, morePictures, osmSource, READING } from '#lib/lists.ts';
+	import { homesOf, pinsOf } from '#lib/homes.ts';
+	import HomePhoto from './HomePhoto.svelte';
 	import MapThumb from './MapThumb.svelte';
 	import Picture from './Picture.svelte';
 
@@ -124,6 +126,8 @@
 	// the price is the news. The page's text it was read from is left out.
 	const price = $derived(text('price'));
 	const offer = $derived(price !== '' && !photo);
+	// Homes for several families: one each, with what it costs them.
+	const homes = $derived(homesOf(card.fields.homes));
 	const mapSearch = $derived(
 		text('address')
 			? `https://www.openstreetmap.org/search?query=${encodeURIComponent(text('address'))}`
@@ -227,6 +231,33 @@
 			{#if text('sizes')}<p class="facts">{text('sizes')}</p>{/if}
 			{#if !business && text('address')}<p class="where">{text('address')}</p>{/if}
 		{/if}
+		{#if homes.length}
+			<p class="facts">{[t('homes.total'), text('homes_apart')].filter(Boolean).join(' · ')}</p>
+			<ul class="homes">
+				{#each homes as h, i (i)}
+					<li>
+						{#if h.photo}<HomePhoto id={h.photo} alt={h.name} />{/if}
+						<p class="line"><strong>{h.for}</strong><strong>{h.price}</strong></p>
+						{#if h.url}<a href={h.url} target="_blank" rel="noopener noreferrer nofollow"
+								>{h.name || t('homes.open')} ↗</a
+							>{:else}{h.name}{/if}
+						<p class="facts">
+							{[
+								h.location,
+								h.guests && t('homes.guests', { n: h.guests }),
+								h.bedrooms &&
+									t(h.bedrooms === 1 ? 'homes.bedroom' : 'homes.bedrooms', { n: h.bedrooms }),
+								h.rating && `★ ${h.rating.toLocaleString(i18n.lang)}`
+							]
+								.filter(Boolean)
+								.join(' · ')}
+						</p>
+					</li>
+				{/each}
+			</ul>
+			{#if pinsOf(homes)}<MapThumb pins={pinsOf(homes)} />{/if}
+			<p class="host">{t('homes.note')}</p>
+		{/if}
 		{#if business}
 			{#if text('address') || away}
 				<p class="where">{[text('address'), away].filter(Boolean).join(' · ')}</p>
@@ -240,7 +271,7 @@
 			{/if}
 		{/if}
 		{#if email}<p class="email">→ {edits?.email ?? email}</p>{/if}
-		{#if body && !offer}<p class="body">
+		{#if body && !offer && !homes.length}<p class="body">
 				{(edits?.body ?? (event ? edits?.summary : undefined) ?? body).slice(
 					0,
 					bodyMax
@@ -374,6 +405,24 @@
 	.facts {
 		margin: var(--space-1) 0 0;
 		font-size: var(--text-sm);
+	}
+	.homes {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		margin: var(--space-2) 0 0;
+		padding: 0;
+		list-style: none;
+		overflow-wrap: anywhere;
+	}
+	.homes a {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.line {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
 	.details {
 		display: grid;

@@ -1771,6 +1771,12 @@ type StartRunJSONBody struct {
 	Test      *bool `json:"test,omitempty"`
 }
 
+// GetHomePhotoParams defines parameters for GetHomePhoto.
+type GetHomePhotoParams struct {
+	// Id The photo field of a home on a card
+	Id openapi_types.UUID `form:"id" json:"id"`
+}
+
 // GetImageParams defines parameters for GetImage.
 type GetImageParams struct {
 	// Path The card's image field, e.g. images/<workspace>/<run>/<card>.jpg
@@ -1797,6 +1803,9 @@ type GetMapParams struct {
 
 	// Address A postal address, when the card has no coordinates
 	Address *string `form:"address,omitempty" json:"address,omitempty"`
+
+	// Pins Several places on one map: "lat,lon" with ";" between them, at most 6
+	Pins *string `form:"pins,omitempty" json:"pins,omitempty"`
 }
 
 // DeletePushSubscriptionParams defines parameters for DeletePushSubscription.
@@ -2238,6 +2247,11 @@ type ClientInterface interface {
 	// Corresponds with POST /helpers/{helperId}/stack/test (the `TestHelperStack` operationId).
 	TestHelperStack(ctx context.Context, helperId HelperId, body TestHelperStackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetHomePhoto A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only
+	//
+	// Corresponds with GET /home-photo (the `GetHomePhoto` operationId).
+	GetHomePhoto(ctx context.Context, params *GetHomePhotoParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetImage A picture Draw a picture made, or a photo a helper read (JPEG). Signed in, and only from your own workspaces
 	//
 	// Corresponds with GET /images (the `GetImage` operationId).
@@ -2344,7 +2358,7 @@ type ClientInterface interface {
 	// Corresponds with GET /lists/{listId}/zip (the `ExportListZip` operationId).
 	ExportListZip(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	//
 	// Corresponds with GET /map (the `GetMap` operationId).
 	GetMap(ctx context.Context, params *GetMapParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2988,6 +3002,21 @@ func (c *Client) TestHelperStack(ctx context.Context, helperId HelperId, body Te
 	return c.Client.Do(req)
 }
 
+// GetHomePhoto A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only
+//
+// Corresponds with GET /home-photo (the `GetHomePhoto` operationId).
+func (c *Client) GetHomePhoto(ctx context.Context, params *GetHomePhotoParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHomePhotoRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetImage A picture Draw a picture made, or a photo a helper read (JPEG). Signed in, and only from your own workspaces
 //
 // Corresponds with GET /images (the `GetImage` operationId).
@@ -3274,7 +3303,7 @@ func (c *Client) ExportListZip(ctx context.Context, listId ListId, reqEditors ..
 	return c.Client.Do(req)
 }
 
-// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 //
 // Corresponds with GET /map (the `GetMap` operationId).
 func (c *Client) GetMap(ctx context.Context, params *GetMapParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4556,6 +4585,56 @@ func NewTestHelperStackRequestWithBody(server string, helperId HelperId, content
 	return req, nil
 }
 
+// NewGetHomePhotoRequest constructs an http.Request for the GetHomePhoto method
+func NewGetHomePhotoRequest(server string, params *GetHomePhotoParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/home-photo")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetImageRequest constructs an http.Request for the GetImage method
 func NewGetImageRequest(server string, params *GetImageParams) (*http.Request, error) {
 	var err error
@@ -5220,6 +5299,18 @@ func NewGetMapRequest(server string, params *GetMapParams) (*http.Request, error
 		if params.Address != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", *params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Pins != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pins", *params.Pins, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -6562,6 +6653,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /helpers/{helperId}/stack/test (the `TestHelperStack` operationId).
 	TestHelperStackWithResponse(ctx context.Context, helperId HelperId, body TestHelperStackJSONRequestBody, reqEditors ...RequestEditorFn) (*TestHelperStackResponse, error)
 
+	// GetHomePhotoWithResponse A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /home-photo (the `GetHomePhoto` operationId).
+	GetHomePhotoWithResponse(ctx context.Context, params *GetHomePhotoParams, reqEditors ...RequestEditorFn) (*GetHomePhotoResponse, error)
+
 	// GetImageWithResponse A picture Draw a picture made, or a photo a helper read (JPEG). Signed in, and only from your own workspaces
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -6688,7 +6786,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /lists/{listId}/zip (the `ExportListZip` operationId).
 	ExportListZipWithResponse(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*ExportListZipResponse, error)
 
-	// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7940,6 +8038,61 @@ func (r TestHelperStackResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r TestHelperStackResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetHomePhotoResponse200Headers the declared response headers of an HTTP 200 response for GetHomePhoto
+type GetHomePhotoResponse200Headers struct {
+	CacheControl *string
+}
+
+type GetHomePhotoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetHomePhotoResponse200Headers
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetHomePhotoResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetHomePhotoResponse) GetJSON503() *Unavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHomePhotoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHomePhotoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHomePhotoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHomePhotoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10582,6 +10735,19 @@ func (c *ClientWithResponses) TestHelperStackWithResponse(ctx context.Context, h
 	return ParseTestHelperStackResponse(rsp)
 }
 
+// GetHomePhotoWithResponse A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /home-photo (the `GetHomePhoto` operationId).
+func (c *ClientWithResponses) GetHomePhotoWithResponse(ctx context.Context, params *GetHomePhotoParams, reqEditors ...RequestEditorFn) (*GetHomePhotoResponse, error) {
+	rsp, err := c.GetHomePhoto(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHomePhotoResponse(rsp)
+}
+
 // GetImageWithResponse A picture Draw a picture made, or a photo a helper read (JPEG). Signed in, and only from your own workspaces
 //
 // Returns a wrapper object for the known response body format(s).
@@ -10816,7 +10982,7 @@ func (c *ClientWithResponses) ExportListZipWithResponse(ctx context.Context, lis
 	return ParseExportListZipResponse(rsp)
 }
 
-// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -12071,6 +12237,52 @@ func ParseTestHelperStackResponse(rsp *http.Response) (*TestHelperStackResponse,
 		}
 		response.JSON422 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetHomePhotoResponse parses an HTTP response from a GetHomePhotoWithResponse call
+func ParseGetHomePhotoResponse(rsp *http.Response) (*GetHomePhotoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHomePhotoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetHomePhotoResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -13862,6 +14074,9 @@ type ServerInterface interface {
 	// TestHelperStack Test an edited stack once (max 3 cards) without making it the helper's version
 	// (POST /helpers/{helperId}/stack/test)
 	TestHelperStack(w http.ResponseWriter, r *http.Request, helperId HelperId)
+	// GetHomePhoto A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only
+	// (GET /home-photo)
+	GetHomePhoto(w http.ResponseWriter, r *http.Request, params GetHomePhotoParams)
 	// GetImage A picture Draw a picture made, or a photo a helper read (JPEG). Signed in, and only from your own workspaces
 	// (GET /images)
 	GetImage(w http.ResponseWriter, r *http.Request, params GetImageParams)
@@ -13904,7 +14119,7 @@ type ServerInterface interface {
 	// ExportListZip All rows as a CSV file plus the rows' pictures (e.g. receipt photos), in one ZIP file. The CSV's image column names each picture's file
 	// (GET /lists/{listId}/zip)
 	ExportListZip(w http.ResponseWriter, r *http.Request, listId ListId)
-	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	// (GET /map)
 	GetMap(w http.ResponseWriter, r *http.Request, params GetMapParams)
 	// GetMe The signed-in user and their workspaces
@@ -14373,6 +14588,39 @@ func (siw *ServerInterfaceWrapper) TestHelperStack(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestHelperStack(w, r, helperId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHomePhoto operation middleware
+func (siw *ServerInterfaceWrapper) GetHomePhoto(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetHomePhotoParams
+
+	// ------------- Required query parameter "id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "id", r.URL.Query(), &params.Id, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHomePhoto(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14857,6 +15105,19 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pins" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pins", r.URL.Query(), &params.Pins, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pins"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pins", Err: err})
 		}
 		return
 	}
@@ -15712,6 +15973,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lists/{listId}/share", wrapper.UnshareList)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/lists/{listId}/share", wrapper.ShareList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/images", wrapper.GetImage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/home-photo", wrapper.GetHomePhoto)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/map", wrapper.GetMap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/lists/{token}", wrapper.GetSharedList)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/places/{placeId}", wrapper.DeletePlace)
@@ -16690,6 +16952,70 @@ func (response TestHelperStack422JSONResponse) VisitTestHelperStackResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHomePhotoRequestObject struct {
+	Params GetHomePhotoParams
+}
+
+type GetHomePhotoResponseObject interface {
+	VisitGetHomePhotoResponse(w http.ResponseWriter) error
+}
+
+type GetHomePhoto200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetHomePhoto200ImagejpegResponse struct {
+	Body          io.Reader
+	Headers       GetHomePhoto200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetHomePhoto200ImagejpegResponse) VisitGetHomePhotoResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetHomePhoto404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetHomePhoto404JSONResponse) VisitGetHomePhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHomePhoto503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response GetHomePhoto503JSONResponse) VisitGetHomePhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -18998,6 +19324,9 @@ type StrictServerInterface interface {
 	// TestHelperStack Test an edited stack once (max 3 cards) without making it the helper's version
 	// (POST /helpers/{helperId}/stack/test)
 	TestHelperStack(ctx context.Context, request TestHelperStackRequestObject) (TestHelperStackResponseObject, error)
+	// GetHomePhoto A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only
+	// (GET /home-photo)
+	GetHomePhoto(ctx context.Context, request GetHomePhotoRequestObject) (GetHomePhotoResponseObject, error)
 	// GetImage A picture Draw a picture made, or a photo a helper read (JPEG). Signed in, and only from your own workspaces
 	// (GET /images)
 	GetImage(ctx context.Context, request GetImageRequestObject) (GetImageResponseObject, error)
@@ -19040,7 +19369,7 @@ type StrictServerInterface interface {
 	// ExportListZip All rows as a CSV file plus the rows' pictures (e.g. receipt photos), in one ZIP file. The CSV's image column names each picture's file
 	// (GET /lists/{listId}/zip)
 	ExportListZip(ctx context.Context, request ExportListZipRequestObject) (ExportListZipResponseObject, error)
-	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	// (GET /map)
 	GetMap(ctx context.Context, request GetMapRequestObject) (GetMapResponseObject, error)
 	// GetMe The signed-in user and their workspaces
@@ -19618,6 +19947,32 @@ func (sh *strictHandler) TestHelperStack(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TestHelperStackResponseObject); ok {
 		if err := validResponse.VisitTestHelperStackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHomePhoto operation middleware
+func (sh *strictHandler) GetHomePhoto(w http.ResponseWriter, r *http.Request, params GetHomePhotoParams) {
+	var request GetHomePhotoRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetHomePhoto(ctx, request.(GetHomePhotoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHomePhoto")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHomePhotoResponseObject); ok {
+		if err := validResponse.VisitGetHomePhotoResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

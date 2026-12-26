@@ -398,6 +398,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/home-photo': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** A holiday home's main photo (JPEG), fetched from Holidu by our server so Holidu doesn't see who looks at it. Signed in only */
+		get: operations['getHomePhoto'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/map': {
 		parameters: {
 			query?: never;
@@ -405,7 +422,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image */
+		/** A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image */
 		get: operations['getMap'];
 		put?: never;
 		post?: never;
@@ -2348,6 +2365,32 @@ export interface operations {
 			404: components['responses']['NotFound'];
 		};
 	};
+	getHomePhoto: {
+		parameters: {
+			query: {
+				/** @description The photo field of a home on a card */
+				id: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The photo */
+			200: {
+				headers: {
+					'Cache-Control'?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'image/jpeg': string;
+				};
+			};
+			404: components['responses']['NotFound'];
+			503: components['responses']['Unavailable'];
+		};
+	};
 	getMap: {
 		parameters: {
 			query?: {
@@ -2355,6 +2398,8 @@ export interface operations {
 				lon?: number;
 				/** @description A postal address, when the card has no coordinates */
 				address?: string;
+				/** @description Several places on one map: "lat,lon" with ";" between them, at most 6 */
+				pins?: string;
 			};
 			header?: never;
 			path?: never;

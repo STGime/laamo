@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/STGime/laamo/backend/internal/api"
 	"github.com/STGime/laamo/backend/internal/engine"
+	"github.com/STGime/laamo/backend/internal/holidu"
 	"github.com/STGime/laamo/backend/internal/osm"
 	"github.com/STGime/laamo/backend/internal/store"
 	"github.com/STGime/laamo/backend/internal/store/memory"
@@ -251,6 +253,10 @@ func (f *fakeMaps) StaticMap(_ context.Context, lat, lon float64) ([]byte, error
 	return []byte("JPEG"), nil
 }
 
+func (f *fakeMaps) PinMap(_ context.Context, pins [][2]float64) ([]byte, error) {
+	return fmt.Appendf(nil, "PINS %v", pins), nil
+}
+
 func (f *fakeMaps) Geocode(_ context.Context, q, _ string) (osm.Place, error) {
 	if !strings.Contains(q, "Leipzig") {
 		return osm.Place{}, osm.ErrNoPlace
@@ -271,6 +277,14 @@ func TestMap(t *testing.T) {
 	}
 	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Lat: new(float32(99)), Lon: new(float32(12))})); r.StatusCode() != 400 {
 		t.Fatalf("bad lat: %d", r.StatusCode())
+	}
+	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2")})); r.StatusCode() != 200 || string(r.Body) != "PINS [[55.5 8.1] [55.6 8.2]]" {
+		t.Fatalf("pins: %d %q", r.StatusCode(), r.Body)
+	}
+	for _, bad := range []string{"x", "1,2;", "NaN,1", "99,1", "1,1;1,1;1,1;1,1;1,1;1,1;1,1"} {
+		if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: &bad})); r.StatusCode() != 400 {
+			t.Fatalf("pins %q: %d", bad, r.StatusCode())
+		}
 	}
 	// A card with an address only: looked up, then drawn.
 	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Address: new("Zschochersche Straße 35, 04229 Leipzig")})); r.StatusCode() != 200 || string(r.Body) != "JPEG" {
@@ -357,5 +371,47 @@ func TestImage(t *testing.T) {
 	}
 	if r := must(e.client(t, "anna").GetImageWithResponse(ctx, &api.GetImageParams{Path: "images/../../etc/passwd"})); r.StatusCode() == 200 {
 		t.Fatal("odd path served")
+	}
+}
+
+type fakePhotos struct{}
+
+func (fakePhotos) Photo(_ context.Context, id string) ([]byte, error) {
+	switch id[0] {
+	case 'a':
+		return []byte("JPEG"), nil
+	case 'b':
+		return nil, holidu.ErrNoPhoto
+	}
+	return nil, holidu.ErrBusy
+}
+
+func TestHomePhoto(t *testing.T) {
+	st := memory.New()
+	srv := httptest.NewServer(api.NewServer(api.Deps{Store: st, Auth: fakeAuth{"anna": anna}, HomePhotos: fakePhotos{}}).Handler())
+	t.Cleanup(srv.Close)
+	const rest = "5f36b57-7d80-4433-9d92-67858cb55775"
+	get := func(who, id string) (int, string) {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/api/home-photo?id="+id, nil)
+		if who != "" {
+			req.Header.Set("Authorization", "Bearer "+who)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		return res.StatusCode, res.Header.Get("Content-Type")
+	}
+	if code, kind := get("anna", "a"+rest); code != 200 || kind != "image/jpeg" {
+		t.Errorf("%d %s", code, kind)
+	}
+	for id, want := range map[string]int{"b" + rest: 404, "c" + rest: 503, "https://evil.com/x.jpg": 400} {
+		if code, _ := get("anna", id); code != want {
+			t.Errorf("%s: %d, want %d", id, code, want)
+		}
+	}
+	if code, _ := get("", "a"+rest); code != 401 {
+		t.Errorf("signed out: %d", code)
 	}
 }
