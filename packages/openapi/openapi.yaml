@@ -673,7 +673,7 @@ paths:
   /map:
     get:
       operationId: getMap
-      summary: A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+      summary: A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
       tags: [lists]
       parameters:
         - name: lat
@@ -691,6 +691,12 @@ paths:
         - name: address
           in: query
           description: A postal address, when the card has no coordinates
+          schema:
+            type: string
+            maxLength: 200
+        - name: pins
+          in: query
+          description: 'Several places on one map: "lat,lon" with ";" between them, at most 6'
           schema:
             type: string
             maxLength: 200

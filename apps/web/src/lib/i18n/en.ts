@@ -34,6 +34,13 @@ export const en = {
 	'osm.creditRows': 'Businesses from OpenStreetMap: © OpenStreetMap contributors (ODbL).',
 	'osm.poweredBy': 'Powered by Geoapify',
 	'osm.mapAlt': 'Map: where it is',
+	'homes.total': 'All homes together',
+	'homes.guests': 'sleeps {n}',
+	'homes.bedroom': '1 bedroom',
+	'homes.bedrooms': '{n} bedrooms',
+	'homes.open': 'Open the home',
+	'homes.note':
+		'Prices from Holidu when this ran. Each home is booked on its own: check that all are still free before you book the first.',
 	'osm.metersAway': '{n} m away',
 	'osm.kmAway': '{n} km away',
 	'osm.metersFrom': '{n} m from {place}',

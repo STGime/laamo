@@ -12,8 +12,10 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -807,6 +809,9 @@ func (s *Server) GetMap(ctx context.Context, req GetMapRequestObject) (GetMapRes
 	if s.maps == nil {
 		return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "maps are off: the server has no GEOAPIFY_API_KEY"))}, nil
 	}
+	if pins := deref(req.Params.Pins); pins != "" {
+		return s.pinMap(ctx, pins)
+	}
 	var lat, lon float64
 	switch address := strings.TrimSpace(deref(req.Params.Address)); {
 	case req.Params.Lat != nil && req.Params.Lon != nil:
@@ -830,6 +835,31 @@ func (s *Server) GetMap(ctx context.Context, req GetMapRequestObject) (GetMapRes
 		return GetMap400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "that isn't a place on Earth"))}, nil
 	}
 	img, err := s.maps.StaticMap(ctx, lat, lon)
+	if err != nil {
+		s.log.Warn("map", "err", err)
+		return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil
+	}
+	return GetMap200ImagejpegResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img)),
+		Headers: GetMap200ResponseHeaders{CacheControl: new("private, max-age=604800")}}, nil
+}
+
+// maxPins on one map: as many homes as Find homes together puts in a set.
+const maxPins = 6
+
+// pinMap: one map with several pins ("lat,lon;lat,lon").
+func (s *Server) pinMap(ctx context.Context, in string) (GetMapResponseObject, error) {
+	var pins [][2]float64
+	for p := range strings.SplitSeq(in, ";") {
+		a, b, _ := strings.Cut(p, ",")
+		lat, err1 := strconv.ParseFloat(a, 64)
+		lon, err2 := strconv.ParseFloat(b, 64)
+		// Written so that NaN is refused too.
+		if err1 != nil || err2 != nil || !(math.Abs(lat) <= 90 && math.Abs(lon) <= 180) || len(pins) == maxPins {
+			return GetMap400JSONResponse{BadRequestJSONResponse(apiErr(ErrorCodeBadRequest, "pins are up to 6 places on Earth: lat,lon;lat,lon"))}, nil
+		}
+		pins = append(pins, [2]float64{lat, lon})
+	}
+	img, err := s.maps.PinMap(ctx, pins)
 	if err != nil {
 		s.log.Warn("map", "err", err)
 		return GetMap503JSONResponse{UnavailableJSONResponse(apiErr(ErrorCodeUnavailable, "the map service didn't answer"))}, nil

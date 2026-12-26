@@ -269,6 +269,20 @@
       }
     },
     {
+      "key": "homes",
+      "label": {
+        "en": "Homes",
+        "de": "Häuser"
+      }
+    },
+    {
+      "key": "homes_apart",
+      "label": {
+        "en": "How far apart",
+        "de": "Wie weit auseinander"
+      }
+    },
+    {
       "key": "price",
       "label": {
         "en": "Price",
@@ -1488,6 +1502,248 @@
         "location",
         "distance_km",
         "distance_from"
+      ]
+    },
+    {
+      "id": "look.find_homes",
+      "group": "look",
+      "shape": "expand",
+      "status": "mvp",
+      "title": {
+        "en": "Find homes together",
+        "de": "Häuser nah beieinander finden"
+      },
+      "does": {
+        "en": "Finds holiday homes for several families: one each, close together and free on the same dates, with prices and booking links (Holidu).",
+        "de": "Findet Ferienhäuser für mehrere Familien: für jede eins, nah beieinander und an denselben Tagen frei, mit Preisen und Links zum Buchen (Holidu)."
+      },
+      "sentence": [
+        {
+          "text": {
+            "en": "Find homes near [where] for [who], [dates]",
+            "de": "Häuser bei [where] für [who] finden, [dates]"
+          }
+        }
+      ],
+      "settings": [
+        {
+          "key": "where",
+          "type": "text",
+          "label": {
+            "en": "Where",
+            "de": "Wo"
+          },
+          "required": true,
+          "pills": true,
+          "max_length": 200,
+          "placeholder": {
+            "en": "Blåvand; Löderup, Sweden; Fehmarn",
+            "de": "Blåvand; Löderup, Schweden; Fehmarn"
+          },
+          "help": {
+            "en": "Towns, coasts or islands, up to 5. Put “;” between them.",
+            "de": "Orte, Küsten oder Inseln, höchstens 5. Mit „;“ trennen."
+          }
+        },
+        {
+          "key": "who",
+          "type": "text",
+          "label": {
+            "en": "Who comes along",
+            "de": "Wer kommt mit"
+          },
+          "required": true,
+          "pills": true,
+          "max_length": 200,
+          "placeholder": {
+            "en": "2, 4 and 5",
+            "de": "2, 4 und 5"
+          },
+          "help": {
+            "en": "How many people each family is. Children’s ages in brackets make the prices right: 2, 4 (6, 9), 5 (3, 11, 14)",
+            "de": "Wie viele Personen jede Familie hat. Mit dem Alter der Kinder in Klammern stimmen die Preise: 2, 4 (6, 9), 5 (3, 11, 14)"
+          }
+        },
+        {
+          "key": "dates",
+          "type": "text",
+          "label": {
+            "en": "First and last day",
+            "de": "Erster und letzter Tag"
+          },
+          "required": true,
+          "pills": true,
+          "max_length": 80,
+          "placeholder": {
+            "en": "10.7.2027 – 17.7.2027",
+            "de": "10.7.2027 – 17.7.2027"
+          }
+        },
+        {
+          "key": "flex_days",
+          "type": "select",
+          "label": {
+            "en": "Other days too",
+            "de": "Auch andere Tage"
+          },
+          "default": 2,
+          "advanced": true,
+          "help": {
+            "en": "The stay is as long, but may start earlier or later.",
+            "de": "Gleich lang, darf aber früher oder später beginnen."
+          },
+          "options": [
+            {
+              "value": 0,
+              "label": {
+                "en": "Only these days",
+                "de": "Nur diese Tage"
+              }
+            },
+            {
+              "value": 1,
+              "label": {
+                "en": "Up to 1 day earlier or later",
+                "de": "Bis zu 1 Tag früher oder später"
+              }
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Up to 2 days earlier or later",
+                "de": "Bis zu 2 Tage früher oder später"
+              }
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "Up to 3 days earlier or later",
+                "de": "Bis zu 3 Tage früher oder später"
+              }
+            },
+            {
+              "value": 7,
+              "label": {
+                "en": "Up to 7 days earlier or later",
+                "de": "Bis zu 7 Tage früher oder später"
+              }
+            }
+          ]
+        },
+        {
+          "key": "apart_km",
+          "type": "select",
+          "label": {
+            "en": "How close together",
+            "de": "Wie nah beieinander"
+          },
+          "default": 1,
+          "advanced": true,
+          "options": [
+            {
+              "value": 0.3,
+              "label": {
+                "en": "300 m",
+                "de": "300 m"
+              }
+            },
+            {
+              "value": 1,
+              "label": {
+                "en": "1 km",
+                "de": "1 km"
+              }
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "2 km",
+                "de": "2 km"
+              }
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "5 km",
+                "de": "5 km"
+              }
+            }
+          ]
+        },
+        {
+          "key": "radius_km",
+          "type": "select",
+          "label": {
+            "en": "How far around the place",
+            "de": "Wie weit um den Ort"
+          },
+          "default": 10,
+          "advanced": true,
+          "options": [
+            {
+              "value": 5,
+              "label": {
+                "en": "5 km",
+                "de": "5 km"
+              }
+            },
+            {
+              "value": 10,
+              "label": {
+                "en": "10 km",
+                "de": "10 km"
+              }
+            },
+            {
+              "value": 20,
+              "label": {
+                "en": "20 km",
+                "de": "20 km"
+              }
+            },
+            {
+              "value": 40,
+              "label": {
+                "en": "40 km",
+                "de": "40 km"
+              }
+            }
+          ]
+        },
+        {
+          "key": "max_price",
+          "type": "number",
+          "label": {
+            "en": "At most, for all homes together",
+            "de": "Höchstens, für alle Häuser zusammen"
+          },
+          "advanced": true,
+          "min": 1,
+          "max": 100000
+        },
+        {
+          "key": "max",
+          "type": "number",
+          "label": {
+            "en": "How many options",
+            "de": "Wie viele Vorschläge"
+          },
+          "default": 5,
+          "advanced": true,
+          "min": 1,
+          "max": 10
+        }
+      ],
+      "card_kind": "homes",
+      "adds": [
+        "title",
+        "price",
+        "date",
+        "place",
+        "homes",
+        "homes_apart",
+        "snippet",
+        "location"
       ]
     },
     {

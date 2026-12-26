@@ -1797,6 +1797,9 @@ type GetMapParams struct {
 
 	// Address A postal address, when the card has no coordinates
 	Address *string `form:"address,omitempty" json:"address,omitempty"`
+
+	// Pins Several places on one map: "lat,lon" with ";" between them, at most 6
+	Pins *string `form:"pins,omitempty" json:"pins,omitempty"`
 }
 
 // DeletePushSubscriptionParams defines parameters for DeletePushSubscription.
@@ -2344,7 +2347,7 @@ type ClientInterface interface {
 	// Corresponds with GET /lists/{listId}/zip (the `ExportListZip` operationId).
 	ExportListZip(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	//
 	// Corresponds with GET /map (the `GetMap` operationId).
 	GetMap(ctx context.Context, params *GetMapParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3274,7 +3277,7 @@ func (c *Client) ExportListZip(ctx context.Context, listId ListId, reqEditors ..
 	return c.Client.Do(req)
 }
 
-// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 //
 // Corresponds with GET /map (the `GetMap` operationId).
 func (c *Client) GetMap(ctx context.Context, params *GetMapParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5229,6 +5232,18 @@ func NewGetMapRequest(server string, params *GetMapParams) (*http.Request, error
 
 		}
 
+		if params.Pins != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pins", *params.Pins, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -6688,7 +6703,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /lists/{listId}/zip (the `ExportListZip` operationId).
 	ExportListZipWithResponse(ctx context.Context, listId ListId, reqEditors ...RequestEditorFn) (*ExportListZipResponse, error)
 
-	// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -10816,7 +10831,7 @@ func (c *ClientWithResponses) ExportListZipWithResponse(ctx context.Context, lis
 	return ParseExportListZipResponse(rsp)
 }
 
-// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+// GetMapWithResponse A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13904,7 +13919,7 @@ type ServerInterface interface {
 	// ExportListZip All rows as a CSV file plus the rows' pictures (e.g. receipt photos), in one ZIP file. The CSV's image column names each picture's file
 	// (GET /lists/{listId}/zip)
 	ExportListZip(w http.ResponseWriter, r *http.Request, listId ListId)
-	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	// (GET /map)
 	GetMap(w http.ResponseWriter, r *http.Request, params GetMapParams)
 	// GetMe The signed-in user and their workspaces
@@ -14857,6 +14872,19 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pins" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pins", r.URL.Query(), &params.Pins, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pins"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pins", Err: err})
 		}
 		return
 	}
@@ -19040,7 +19068,7 @@ type StrictServerInterface interface {
 	// ExportListZip All rows as a CSV file plus the rows' pictures (e.g. receipt photos), in one ZIP file. The CSV's image column names each picture's file
 	// (GET /lists/{listId}/zip)
 	ExportListZip(ctx context.Context, request ExportListZipRequestObject) (ExportListZipResponseObject, error)
-	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image
+	// GetMap A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image
 	// (GET /map)
 	GetMap(ctx context.Context, request GetMapRequestObject) (GetMapResponseObject, error)
 	// GetMe The signed-in user and their workspaces

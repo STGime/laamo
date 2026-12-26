@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -251,6 +252,10 @@ func (f *fakeMaps) StaticMap(_ context.Context, lat, lon float64) ([]byte, error
 	return []byte("JPEG"), nil
 }
 
+func (f *fakeMaps) PinMap(_ context.Context, pins [][2]float64) ([]byte, error) {
+	return fmt.Appendf(nil, "PINS %v", pins), nil
+}
+
 func (f *fakeMaps) Geocode(_ context.Context, q, _ string) (osm.Place, error) {
 	if !strings.Contains(q, "Leipzig") {
 		return osm.Place{}, osm.ErrNoPlace
@@ -271,6 +276,14 @@ func TestMap(t *testing.T) {
 	}
 	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Lat: new(float32(99)), Lon: new(float32(12))})); r.StatusCode() != 400 {
 		t.Fatalf("bad lat: %d", r.StatusCode())
+	}
+	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: new("55.5,8.1;55.6,8.2")})); r.StatusCode() != 200 || string(r.Body) != "PINS [[55.5 8.1] [55.6 8.2]]" {
+		t.Fatalf("pins: %d %q", r.StatusCode(), r.Body)
+	}
+	for _, bad := range []string{"x", "1,2;", "NaN,1", "99,1", "1,1;1,1;1,1;1,1;1,1;1,1;1,1"} {
+		if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Pins: &bad})); r.StatusCode() != 400 {
+			t.Fatalf("pins %q: %d", bad, r.StatusCode())
+		}
 	}
 	// A card with an address only: looked up, then drawn.
 	if r := must(c.GetMapWithResponse(ctx, &api.GetMapParams{Address: new("Zschochersche Straße 35, 04229 Leipzig")})); r.StatusCode() != 200 || string(r.Body) != "JPEG" {

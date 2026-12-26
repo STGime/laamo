@@ -45,6 +45,7 @@ import (
 	"github.com/STGime/laamo/backend/internal/crypto"
 	"github.com/STGime/laamo/backend/internal/engine"
 	"github.com/STGime/laamo/backend/internal/engine/tmpl"
+	"github.com/STGime/laamo/backend/internal/holidu"
 	"github.com/STGime/laamo/backend/internal/images"
 	"github.com/STGime/laamo/backend/internal/llm"
 	"github.com/STGime/laamo/backend/internal/mail"
@@ -443,6 +444,7 @@ func services(o options, w io.Writer, st store.Store, keys *crypto.Keyring) (bri
 	deps.Search, deps.SearchCostEUR = p, cfg.SearchCostEUR
 	deps.Pages = &web.Fetcher{}
 	deps.Businesses = &osm.Client{NominatimURL: cfg.OSMNominatimURL, OverpassURL: cfg.OSMOverpassURL}
+	deps.Homes = &holidu.Client{Limit: search.NewLimiter(4)}
 	if cfg.FalKey != "" {
 		deps.Images = &images.Client{APIKey: cfg.FalKey, Model: cfg.ImageModel}
 	}

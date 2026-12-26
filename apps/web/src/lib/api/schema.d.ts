@@ -405,7 +405,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** A small map (JPEG) with a pin, for a business card. Give lat and lon, or an address to look up. Signed in only; credits are printed on the image */
+		/** A small map (JPEG) with a pin, for a business card. Give lat and lon, an address to look up, or several pins. Signed in only; credits are printed on the image */
 		get: operations['getMap'];
 		put?: never;
 		post?: never;
@@ -2355,6 +2355,8 @@ export interface operations {
 				lon?: number;
 				/** @description A postal address, when the card has no coordinates */
 				address?: string;
+				/** @description Several places on one map: "lat,lon" with ";" between them, at most 6 */
+				pins?: string;
 			};
 			header?: never;
 			path?: never;
