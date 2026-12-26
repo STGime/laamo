@@ -49,3 +49,36 @@ export const pinsOf = (homes: Home[]): string =>
 		.filter(Boolean)
 		.slice(0, 6)
 		.join(';');
+
+/**
+ * The homes in a list's row. Rows saved before homes were kept only have
+ * the card's text, one line per home ("2 adults: Name, €780 https://…"):
+ * family, name, price and link are read from there.
+ */
+export function rowHomes(data: Record<string, unknown>): Home[] {
+	const homes = homesOf(data.homes);
+	if (homes.length || typeof data.homes_apart !== 'string' || typeof data.snippet !== 'string')
+		return homes;
+	return data.snippet.split('\n').flatMap((line) => {
+		const m = /^(.+?): (.+), (\S*\d\S*(?: €)?) (https:\/\/\S+)$/.exec(line.trim());
+		const url = m ? safeURL(m[4]) : null;
+		if (!m || !url) return [];
+		return [
+			{
+				for: m[1],
+				name: m[2],
+				location: '',
+				price: m[3],
+				url,
+				guests: null,
+				bedrooms: null,
+				rating: null,
+				photo: '',
+				at: ''
+			}
+		];
+	});
+}
+
+/** Columns a row with homes doesn't repeat: the homes say it better. */
+export const HOMES_HIDE = ['snippet', 'location', 'homes_apart'];

@@ -23,7 +23,7 @@ const maxListValue = 1000
 
 // Fields that don't go into a row: whole pages, internal ones, and
 // distances from a search.
-var skipFields = map[string]bool{"homes": true, "page_text": true, "sources": true, "list_row_id": true,
+var skipFields = map[string]bool{"page_text": true, "sources": true, "list_row_id": true,
 	"distance_km": true, "distance_from": true, // how far from where a search started: means nothing later
 	"photo_text": true, // everything printed on a photo: the row keeps the picture and the details pulled out
 	"mail":       true} // where an email's file is kept: of no use to a person
@@ -216,7 +216,7 @@ func AddColumns(ctx context.Context, st store.ListStore, list store.List, rows .
 	columns := columnKeys(list.Columns)
 	for _, data := range rows {
 		for k := range data {
-			if !slices.Contains(columns, k) {
+			if !notColumns[k] && !slices.Contains(columns, k) {
 				columns = append(columns, k)
 			}
 		}
@@ -241,6 +241,12 @@ func RowData(fields map[string]any, source string) map[string]any {
 		if skipFields[k] {
 			continue
 		}
+		if k == "homes" {
+			if homes := rowHomes(v); len(homes) > 0 {
+				data[k] = homes
+			}
+			continue
+		}
 		switch x := v.(type) {
 		case string:
 			if x = strings.TrimSpace(x); x != "" {
@@ -255,6 +261,43 @@ func RowData(fields map[string]any, source string) map[string]any {
 	}
 	return data
 }
+
+// maxRowHomes: as many homes as Find homes together puts on one card.
+const maxRowHomes = 6
+
+// rowHomes keeps a card's holiday homes (Find homes together) in its row,
+// each with its link, price and photo, so the row reads like the card did.
+// Only text and numbers, shortened: a row is shown to whoever the list is
+// shared with.
+func rowHomes(v any) []any {
+	raw, _ := v.([]any)
+	var out []any
+	for _, x := range raw {
+		m, _ := x.(map[string]any)
+		home := map[string]any{}
+		for k, val := range m {
+			switch t := val.(type) {
+			case string:
+				if t = strings.TrimSpace(t); t != "" {
+					home[k] = cut(t, maxListValue)
+				}
+			case float64:
+				home[k] = t
+			case int:
+				home[k] = float64(t)
+			}
+		}
+		if len(home) > 0 && len(out) < maxRowHomes {
+			out = append(out, home)
+		}
+	}
+	return out
+}
+
+// notColumns are kept in a row without being a column of the list: the
+// row shows them its own way (a set of homes), and a table or a CSV file
+// has no cell for them.
+var notColumns = map[string]bool{"homes": true}
 
 // DedupeKey is what makes two cards the same row, e.g. "website:baeckerei-klein.de".
 // Empty when the card doesn't have that detail (it's saved anyway).
